@@ -20,6 +20,7 @@ require_once dirname(__DIR__, 2) . '/src/PublikPemesananApi.php';
 require_once dirname(__DIR__, 2) . '/src/PublikPembayaranApi.php';
 require_once dirname(__DIR__, 2) . '/src/PublikStatusApi.php';
 require_once dirname(__DIR__, 2) . '/src/DashboardOwner.php';
+require_once dirname(__DIR__, 2) . '/src/Laporan.php';
 
 const MAX_GALLERY = 8;
 const MAX_BYTES = 5 * 1048576;
@@ -615,6 +616,21 @@ if ($p === '/api/dashboard/owner' && $m === 'GET') {
     $hari = ctype_digit(qs('hari')) ? (int) qs('hari') : DashboardOwner::HARI_DEFAULT;
     header('Cache-Control: no-store');
     out(200, ['data' => DashboardOwner::data($db, $u, $hari)]);
+}
+
+/* --- laporan pemesanan (hanya role owner) --- */
+if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
+    $db = Db::read();
+    $u = Auth::user($db);
+    if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
+    if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
+    $dari = qs('dari'); $sampai = qs('sampai'); $status = qs('status');
+    if ($err = Laporan::validate($dari, $sampai, $status)) out(422, ['errors' => $err]);
+    header('Cache-Control: no-store');
+    $d = Laporan::pemesanan($db, $dari, $sampai, $status);
+    $d['dicetak_oleh'] = $u['nama'];
+    $d['dicetak_pada'] = nowIso();
+    out(200, ['data' => $d]);
 }
 
 PublikApi::handle($m, $p);
