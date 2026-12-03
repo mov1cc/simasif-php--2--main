@@ -12,8 +12,11 @@ if ($valid && in_array(strtolower($name), HALAMAN_PUBLIK, true)) {
     Guard::noStore();
     $file = __DIR__ . '/' . $name;                       // halaman publik
 } else {
-    Guard::requireLogin();                               // 1) cek auth, belum login => redirect + exit
-    $file = dirname(__DIR__) . '/pages/' . $name;        // 2) baru cari file
+    $u = Guard::requireLogin();
+    if (strtolower($name) === 'dashboardowner.html' && $u['role'] !== 'owner') {
+        header('Location: Dashboard.html'); exit;
+    }
+    $file = dirname(__DIR__) . '/pages/' . $name;
 }
 
 if (!$valid || !is_file($file)) {

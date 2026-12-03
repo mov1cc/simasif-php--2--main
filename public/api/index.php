@@ -19,6 +19,7 @@ require_once dirname(__DIR__, 2) . '/src/PublikApi.php';
 require_once dirname(__DIR__, 2) . '/src/PublikPemesananApi.php';
 require_once dirname(__DIR__, 2) . '/src/PublikPembayaranApi.php';
 require_once dirname(__DIR__, 2) . '/src/PublikStatusApi.php';
+require_once dirname(__DIR__, 2) . '/src/DashboardOwner.php';
 
 const MAX_GALLERY = 8;
 const MAX_BYTES = 5 * 1048576;
@@ -603,6 +604,17 @@ if ($p === '/api/dashboard' && $m === 'GET') {
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     header('Cache-Control: no-store');
     out(200, ['data' => Dashboard::data($db, $u)]);
+}
+
+/* --- dashboard owner (hanya role owner) --- */
+if ($p === '/api/dashboard/owner' && $m === 'GET') {
+    $db = Db::read();
+    $u = Auth::user($db);
+    if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
+    if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses dashboard ini.']);
+    $hari = ctype_digit(qs('hari')) ? (int) qs('hari') : DashboardOwner::HARI_DEFAULT;
+    header('Cache-Control: no-store');
+    out(200, ['data' => DashboardOwner::data($db, $u, $hari)]);
 }
 
 PublikApi::handle($m, $p);
