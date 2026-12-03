@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemesanan - Flamboyan Photo Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/public-components.css">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="/js/public-tailwind-config.js"></script>
+
+<link rel="stylesheet" href="/css/public-page-layout.css">
+
+<link rel="stylesheet" href="/css/frontend-attributes.css">
+</head>
+<body class="min-h-screen flex flex-col text-black font-sans">
+<svg width="0" height="0" aria-hidden="true" focusable="false" class="svg-sprite">
+  <symbol id="i-jam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="7"/><path d="M12 14v-3M9.5 3h5M12 3v4"/></symbol>
+  <symbol id="i-orang" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2z"/><circle cx="17.2" cy="9" r="2.6"/><path d="M16.3 14.1c3 .2 5.2 2.4 5.2 5.9h-4.6c0-2.2-.4-4.2-.6-5.9z"/></symbol>
+</svg>
+
+<header class="fixed top-0 inset-x-0 z-50 shadow-[0_2px_6px_rgba(0,0,0,.25)] bg-gradient-to-r from-[#0045e0] to-[#4b82ff] min-h-16 md:h-[72px] px-4 md:px-10 py-2.5 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-6">
+  <a href="HalamanPelanggan.html#home" aria-label="Flamboyan photo studio, ke Home" class="flex flex-col items-center text-white leading-none no-underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+    <svg viewBox="0 0 40 26" fill="none" stroke="#fff" stroke-width="0.8" class="w-10 h-[26px]" aria-hidden="true">
+      <path d="M20 2 C16 8 16 16 20 22 C24 16 24 8 20 2Z"/><path d="M20 22 C12 21 7 15 6 9 C12 9 17 14 20 22Z"/><path d="M20 22 C28 21 33 15 34 9 C28 9 23 14 20 22Z"/><path d="M20 22 C10 24 4 20 2 15 C8 14 15 17 20 22Z"/><path d="M20 22 C30 24 36 20 38 15 C32 14 25 17 20 22Z"/>
+    </svg>
+    <b class="text-[11px] font-semibold mt-[3px]">Flamboyan</b>
+    <small class="text-[5px] tracking-[.08em] mt-0.5">photo - studio</small>
+  </a>
+  <button type="button" id="nav-toggle" aria-label="Buka menu" aria-expanded="false" aria-controls="menu" class="group md:hidden w-11 h-11 flex flex-col items-center justify-center gap-[5px] rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+    <span class="block w-6 h-0.5 bg-white rounded transition-transform motion-reduce:transition-none group-aria-expanded:translate-y-[7px] group-aria-expanded:rotate-45"></span>
+    <span class="block w-6 h-0.5 bg-white rounded transition-opacity motion-reduce:transition-none group-aria-expanded:opacity-0"></span>
+    <span class="block w-6 h-0.5 bg-white rounded transition-transform motion-reduce:transition-none group-aria-expanded:-translate-y-[7px] group-aria-expanded:-rotate-45"></span>
+  </button>
+  <nav id="menu" aria-label="Navigasi utama" class="hidden md:block w-full md:w-auto">
+    <ul class="flex flex-col md:flex-row md:gap-7 list-none m-0 pt-2 pb-1 md:p-0 border-t border-white/30 md:border-0">
+      <li><a href="HalamanPelanggan.html#home" class="nav-link nl">Home</a></li>
+      <li><a href="HalamanPelanggan.html#layanan" class="nav-link nl" aria-current="location">Layanan</a></li>
+      <li><a href="HalamanPelanggan.html#panduan" class="nav-link nl">Panduan</a></li>
+      <li><a href="HalamanPelanggan.html#cek-pemesanan" class="nav-link nl">Cek Pemesanan</a></li>
+      <li><a href="Login.html" class="nav-link nl">Login Internal</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="flex-1 pt-16 md:pt-[72px]">
+  <section class="max-w-3xl mx-auto px-4 md:px-6 py-8 md:py-12" aria-label="Form pemesanan">
+    <p id="pm-status" role="status" aria-live="polite" class="m-0 py-20 text-center text-base text-[#555]">Memuat form pemesanan…</p>
+
+    <form id="pm-form" novalidate hidden class="rounded-2xl bg-white p-5 md:p-8 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+      <label for="nama" class="lbl !mt-0">Nama</label>
+      <input id="nama" type="text" autocomplete="name" maxlength="80" class="inp" aria-describedby="e-nama">
+      <p id="e-nama" role="alert" class="err"></p>
+
+      <label for="hp" class="lbl !mt-2">Nomor HP/WhatsApp</label>
+      <input id="hp" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" class="inp" aria-describedby="e-hp">
+      <p id="e-hp" role="alert" class="err"></p>
+
+      <h2 class="bar">Layanan</h2>
+      <div class="rounded-lg bg-white p-3 shadow-[0_2px_4px_rgba(0,0,0,.25)]">
+        <div class="flex items-baseline justify-between gap-3"><h3 id="pm-ln" class="m-0 text-xl font-semibold"></h3><p id="pm-lh" class="m-0 text-base font-semibold"></p></div>
+        <ul id="pm-out" class="list-none m-0 mt-3 p-0 space-y-2"></ul>
+      </div>
+      <div id="pm-foto" hidden class="mt-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#3b74ff] px-4 py-3 text-white shadow-[0_2px_4px_rgba(0,0,0,.25)]">
+          <label for="foto-n" class="text-base font-semibold">Masukkan Jumlah Foto yang Diedit</label>
+          <span class="flex items-center gap-2">
+            <button type="button" id="foto-min" aria-label="Kurangi jumlah foto" class="grid h-8 w-8 place-items-center rounded-full bg-white text-xl font-bold leading-none text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">&minus;</button>
+            <input id="foto-n" type="number" min="1" max="999" value="1" inputmode="numeric" class="h-8 w-16 rounded-full border-0 bg-white text-center text-lg font-semibold text-black [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#3b74ff]">
+            <button type="button" id="foto-plus" aria-label="Tambah jumlah foto" class="grid h-8 w-8 place-items-center rounded-full bg-white text-xl font-bold leading-none text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">+</button>
+          </span>
+        </div>
+      </div>
+      <div id="pm-harga-wrap" hidden class="mt-4"><div id="pm-harga" class="space-y-4"></div></div>
+      <div id="pm-latar" class="mt-4 space-y-4"></div>
+
+      <div id="pm-addon-wrap" hidden><h2 class="m-0 mt-6 mb-2 text-lg font-semibold">Add-On</h2><div id="pm-addon" class="space-y-2"></div></div>
+      <p id="e-pesanan" role="alert" class="err mt-2"></p>
+
+      <div class="mt-4 overflow-hidden rounded-xl shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <div class="flex items-center justify-between bg-[#3b74ff] px-4 py-2 text-lg font-semibold text-white"><span id="rk-nama"></span><span id="rk-harga"></span></div>
+        <ul id="rk-list" class="list-none m-0 space-y-2 p-3"></ul>
+        <div class="flex items-center justify-between bg-black px-4 py-2 text-lg font-bold text-white"><span>Total</span><span id="rk-total" aria-live="polite"></span></div>
+      </div>
+
+      <div id =  "pm-jadwal">
+      <h2 class="m-0 mt-8 mb-3 text-lg md:text-xl font-semibold">Informasi Jadwal</h2>
+      <div class="grid gap-4">
+        <div class="rounded-2xl bg-white p-3 md:p-5 shadow-[0_2px_5px_rgba(0,0,0,.3)]">
+          <div class="mb-4 flex items-center gap-2">
+            <button type="button" id="cal-prev" aria-label="Bulan sebelumnya" class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#ccc] bg-white disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+            <button type="button" id="cal-next" aria-label="Bulan berikutnya" class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#ccc] bg-white disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="flex-1"><div class="relative flex w-fit items-center gap-1 rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#1a1a1a]">
+              <span id="cal-bulan" aria-live="polite" class="text-xl md:text-3xl font-semibold leading-none"></span>
+              <svg viewBox="0 0 24 24" class="h-4 w-4 md:h-5 md:w-5" fill="currentColor" aria-hidden="true"><path d="m6 9 6 7 6-7z"/></svg>
+              <select id="cal-bulan-pilih" aria-label="Pilih bulan" class="absolute inset-0 h-full w-full cursor-pointer opacity-0"></select>
+            </div></div>
+            <button type="button" id="cal-hariini" class="rounded-lg border-2 border-[#3b78ff] bg-white px-3 md:px-5 py-1.5 text-sm md:text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]">Hari Ini</button>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1.5 md:gap-2"></div>
+        </div>
+        <div id="cal-hari" aria-live="polite" class="rounded-2xl bg-white p-4 md:p-5 shadow-[0_2px_5px_rgba(0,0,0,.3)]"></div>
+      </div>
+
+      <div class="mt-6 grid gap-x-4 sm:grid-cols-2">
+        <div><label for="tgl" class="lbl !mt-0">Tanggal</label><input id="tgl" type="date" class="inp" aria-describedby="e-tgl"><p id="e-tgl" role="alert" class="err"></p></div>
+        <div><label for="jam" class="lbl !mt-0">Jam Mulai</label><input id="jam" type="time" min="08:00" max="18:00" class="inp" aria-describedby="e-jam"><p id="e-jam" role="alert" class="err"></p></div>
+      </div>
+      </div>
+
+      <label for="catatan" class="lbl !mt-2">Catatan Tambahan</label>
+      <textarea id="catatan" rows="5" maxlength="500" class="inp h-auto py-2 text-sm"></textarea>
+
+      <p id="e-kirim" role="alert" class="err mt-3 text-center"></p>
+      <button type="submit" id="pm-kirim" class="mt-2 flex h-11 w-full items-center justify-center rounded-lg bg-[#ffe100] text-lg font-semibold text-black shadow-[0_2px_4px_rgba(0,0,0,.35)] hover:brightness-95 disabled:opacity-70 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]"><span id="pm-kirim-l">Buat Pesanan</span></button>
+      <a id="pm-kembali" href="DetailLayanan.html" class="mt-2 flex h-11 w-full items-center justify-center rounded-lg bg-black text-lg font-semibold text-white no-underline shadow-[0_2px_4px_rgba(0,0,0,.35)] hover:bg-[#222] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]">Kembali</a>
+    </form>
+
+    <div id="pm-sukses" hidden class="rounded-2xl bg-white p-6 md:p-10 text-center shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+      <h1 id="sk-judul" tabindex="-1" class="m-0 text-2xl md:text-3xl font-bold">Pesanan Berhasil Dibuat</h1>
+      <p class="mx-auto mt-3 max-w-md text-base">Simpan kode unik berikut. Kode ini dipakai untuk pembayaran, mengecek status pesanan, dan mengambil hasil foto.</p>
+      <p id="sk-kode" class="mx-auto mt-5 w-fit rounded-xl bg-[#f5f5f5] px-6 py-3 text-3xl font-bold tracking-wider"></p>
+      <p id="sk-demo" hidden class="mt-3 text-xs text-[#555]">Mode contoh: pesanan ini tidak dikirim ke server.</p>
+      <div class="mx-auto mt-6 flex max-w-sm flex-col gap-2">
+        <button type="button" id="sk-salin" class="h-11 rounded-lg bg-black text-base font-semibold text-white">Salin Kode</button>
+        <a href="HalamanPelanggan.html#cek-pemesanan" class="flex h-11 items-center justify-center rounded-lg bg-[#ffe100] text-base font-semibold text-black no-underline">Cek Pemesanan</a>
+        <a href="HalamanPelanggan.html#home" class="flex h-11 items-center justify-center rounded-lg border border-black text-base font-semibold text-black no-underline">Ke Home</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+<footer class="bg-gradient-to-r from-[#0050ff] to-[#4b82ff] text-white">
+  <div class="max-w-[1400px] mx-auto px-6 md:px-16 pt-10 md:pt-12 pb-8 md:pb-10">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr_1.2fr] items-start gap-x-12 gap-y-10 lg:gap-x-16">
+      <a href="HalamanPelanggan.html#home" aria-label="Flamboyan photo studio, ke Home" class="fl flex flex-col items-center justify-self-center sm:col-span-2 lg:col-span-1 lg:justify-self-start leading-none">
+        <svg viewBox="0 0 40 26" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round" class="w-[120px] md:w-[170px] h-auto" aria-hidden="true">
+          <path d="M20 2 C16 8 16 16 20 22 C24 16 24 8 20 2Z"/><path d="M20 22 C12 21 7 15 6 9 C12 9 17 14 20 22Z"/><path d="M20 22 C28 21 33 15 34 9 C28 9 23 14 20 22Z"/><path d="M20 22 C10 24 4 20 2 15 C8 14 15 17 20 22Z"/><path d="M20 22 C30 24 36 20 38 15 C32 14 25 17 20 22Z"/>
+        </svg>
+        <b class="mt-3 text-[26px] md:text-[34px] font-bold">Flamboyan</b>
+        <small class="mt-1.5 text-sm md:text-base font-semibold tracking-wide">photo - studio</small>
+      </a>
+      <nav aria-labelledby="ft-nav">
+        <h2 id="ft-nav" class="m-0 text-2xl md:text-[32px] font-bold leading-tight">Navigation</h2>
+        <ul class="list-none m-0 mt-4 p-0 space-y-2 text-base md:text-lg font-light leading-snug">
+          <li><a href="HalamanPelanggan.html#home" class="fl">Home</a></li>
+          <li><a href="HalamanPelanggan.html#layanan" class="fl">Layanan</a></li>
+          <li><a href="HalamanPelanggan.html#panduan" class="fl">Panduan</a></li>
+          <li><a href="HalamanPelanggan.html#cek-pemesanan" class="fl">Cek Pemesanan</a></li>
+          <li><a href="Login.html" class="fl">Login Internal</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h2 class="m-0 text-2xl md:text-[32px] font-bold leading-tight">Contact</h2>
+        <ul class="list-none m-0 mt-4 p-0 space-y-3 text-base md:text-lg font-light leading-snug">
+          <li><a href="mailto:email123@gmail.com" class="fl underline underline-offset-2 break-all">email123@gmail.com</a></li>
+          <li><a href="tel:+628123456789" class="fl">08123456789</a></li>
+        </ul>
+      </div>
+      <div class="sm:col-span-2 lg:col-span-1">
+        <h2 class="m-0 text-2xl md:text-[32px] font-bold leading-tight">Address</h2>
+        <address class="mt-4 max-w-[18rem] text-base md:text-lg font-light not-italic leading-snug">Jl. Raya Sukolilo No.65, Kec. Jabung, Kab. Malang, Jawa Timur</address>
+      </div>
+    </div>
+    <ul class="list-none m-0 mt-10 lg:mt-12 p-0 pt-6 border-t border-white/25 flex flex-wrap items-center justify-center lg:justify-end gap-x-8 gap-y-3 text-base md:text-lg font-light">
+      <li><a href="https://www.instagram.com/flamboyan.studio" target="_blank" rel="noopener noreferrer" class="fl">Instagram: flamboyan.studio</a></li>
+      <li><a href="https://www.tiktok.com/@flamboyan.studio" target="_blank" rel="noopener noreferrer" class="fl">TikTok: flamboyan.studio</a></li>
+    </ul>
+  </div>
+</footer>
+<script src="/js/public-pemesananpelanggan-2.js"></script>
+</body>
+</html>

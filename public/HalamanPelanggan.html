@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flamboyan Photo Studio</title>
+<link rel="icon" type="image/png" sizes="100x100" href="data:image/png;base64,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">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="/js/public-site-config.js"></script>
+<link rel="stylesheet" href="css/HalamanPelanggan.css">
+<link rel="stylesheet" href="/css/frontend-attributes.css">
+</head>
+<body class="min-h-screen flex flex-col text-black font-sans">
+<svg width="0" height="0" aria-hidden="true" focusable="false" class="svg-sprite">
+  <symbol id="i-jam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="7"/><path d="M12 14v-3M9.5 3h5M12 3v4"/></symbol>
+  <symbol id="i-orang" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2z"/><circle cx="17.2" cy="9" r="2.6"/><path d="M16.3 14.1c3 .2 5.2 2.4 5.2 5.9h-4.6c0-2.2-.4-4.2-.6-5.9z"/></symbol>
+</svg>
+
+<header class="fixed top-0 inset-x-0 z-50 shadow-[0_2px_6px_rgba(0,0,0,.25)] bg-gradient-to-r from-[#0045e0] to-[#4b82ff] min-h-16 md:h-[72px] px-4 md:px-10 py-2.5 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-6">
+  <a href="#home" aria-label="Flamboyan photo studio, ke Home"
+     class="flex flex-col items-center text-white leading-none no-underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+    <svg viewBox="0 0 40 26" fill="none" stroke="#fff" stroke-width="0.8" class="w-10 h-[26px]" aria-hidden="true">
+      <path d="M20 2 C16 8 16 16 20 22 C24 16 24 8 20 2Z"/>
+      <path d="M20 22 C12 21 7 15 6 9 C12 9 17 14 20 22Z"/>
+      <path d="M20 22 C28 21 33 15 34 9 C28 9 23 14 20 22Z"/>
+      <path d="M20 22 C10 24 4 20 2 15 C8 14 15 17 20 22Z"/>
+      <path d="M20 22 C30 24 36 20 38 15 C32 14 25 17 20 22Z"/>
+    </svg>
+    <b class="text-[11px] font-semibold mt-[3px]">Flamboyan</b>
+    <small class="text-[5px] tracking-[.08em] mt-0.5">photo - studio</small>
+  </a>
+
+  <!-- Tombol hamburger (hanya di layar kecil) -->
+  <button type="button" id="nav-toggle" aria-label="Buka menu" aria-expanded="false" aria-controls="menu"
+          class="group md:hidden w-11 h-11 flex flex-col items-center justify-center gap-[5px] rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+    <span class="block w-6 h-0.5 bg-white rounded transition-transform motion-reduce:transition-none group-aria-expanded:translate-y-[7px] group-aria-expanded:rotate-45"></span>
+    <span class="block w-6 h-0.5 bg-white rounded transition-opacity motion-reduce:transition-none group-aria-expanded:opacity-0"></span>
+    <span class="block w-6 h-0.5 bg-white rounded transition-transform motion-reduce:transition-none group-aria-expanded:-translate-y-[7px] group-aria-expanded:-rotate-45"></span>
+  </button>
+
+  <nav id="menu" aria-label="Navigasi utama" class="hidden md:block w-full md:w-auto">
+    <ul class="flex flex-col md:flex-row md:gap-7 list-none m-0 pt-2 pb-1 md:p-0 border-t border-white/30 md:border-0">
+      <li><a href="#home" aria-current="location" class="nav-link block px-1 py-3 md:py-1.5 text-base md:text-lg text-white no-underline md:border-b-2 md:border-transparent md:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Home</a></li>
+      <li><a href="#layanan" class="nav-link block px-1 py-3 md:py-1.5 text-base md:text-lg text-white no-underline md:border-b-2 md:border-transparent md:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Layanan</a></li>
+      <li><a href="#panduan" class="nav-link block px-1 py-3 md:py-1.5 text-base md:text-lg text-white no-underline md:border-b-2 md:border-transparent md:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Panduan</a></li>
+      <li><a href="#cek-pemesanan" class="nav-link block px-1 py-3 md:py-1.5 text-base md:text-lg text-white no-underline md:border-b-2 md:border-transparent md:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cek Pemesanan</a></li>
+      <li><a href="Login.html" class="nav-link block px-1 py-3 md:py-1.5 text-base md:text-lg text-white no-underline md:border-b-2 md:border-transparent md:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Login Internal</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="flex-1 pt-16 md:pt-[72px]">
+  <div id="home" class="scroll-mt-16 md:scroll-mt-[72px]">
+  <!-- Hero -->
+  <section id="hero-stage" aria-labelledby="judul-home" class="relative max-w-6xl mx-auto px-5 min-h-[calc(100vh-72px)] flex flex-col justify-center items-center py-10 text-center">
+    <h1 id="judul-home" class="m-0 leading-none">
+      <span class="block font-bold text-[clamp(4rem,13vw,11rem)] tracking-tight">Flamboyan</span>
+      <span class="block mt-2 md:mt-3 font-semibold text-[clamp(2.25rem,6vw,5rem)]">Photo Studio</span>
+    </h1>
+
+    <!-- Label layanan -->
+<div class="mt-6 sm:mt-7 md:mt-0 flex flex-wrap items-center justify-center gap-11 sm:gap-14 md:block">
+  <button type="button" data-draggable data-tilt="-5"
+          class="select-none relative inline-block -rotate-[5deg] rounded-full border border-black bg-[#f58cff] px-3.5 sm:px-4 py-1 text-xs sm:text-sm md:text-base shadow-[0_2px_3px_rgba(0,0,0,.35)] cursor-grab active:cursor-grabbing touch-none md:absolute md:left-[2%] md:top-[56%] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]">
+    Self Studio
+    <svg viewBox="0 0 16 16" class="absolute -top-2.5 -right-5 sm:-top-3 sm:-right-6 w-4 h-4 sm:w-5 sm:h-5 -scale-x-100 rotate-[5deg] pointer-events-none" aria-hidden="true"><polygon points="1,1 15,7 8.5,8.5 7,15" fill="#f58cff" stroke="#000" stroke-width="1" stroke-linejoin="round"/></svg>
+  </button>
+  <button type="button" data-draggable data-tilt="8"
+          class="select-none relative inline-block rotate-[8deg] rounded-full border border-black bg-[#80ff80] px-3.5 sm:px-4 py-1 text-xs sm:text-sm md:text-base shadow-[0_2px_3px_rgba(0,0,0,.35)] cursor-grab active:cursor-grabbing touch-none md:absolute md:right-[2%] md:top-[52%] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]">
+    Family Studio
+    <svg viewBox="0 0 16 16" class="absolute -top-1 -left-5 sm:-left-6 w-4 h-4 sm:w-5 sm:h-5 rotate-[-20deg] pointer-events-none" aria-hidden="true"><polygon points="1,1 15,7 8.5,8.5 7,15" fill="#80ff80" stroke="#000" stroke-width="1" stroke-linejoin="round"/></svg>
+  </button>
+</div>
+
+    <p class="mx-auto mt-8 md:mt-10 mb-0 max-w-[40rem] text-base md:text-xl leading-snug">Abadikan momen indah Anda bersama keluarga, pasangan, dan teman yang Anda sayangi. Setiap momen yang terpotret akan menjadi memori indah selamanya.</p>
+
+    <a href="#layanan" class="mt-8 md:mt-10 inline-block rounded-full border border-black bg-[#ffe100] px-4 py-2 text-sm md:text-base font-semibold text-black no-underline shadow-[0_2px_4px_rgba(0,0,0,.35)] hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]">Abadikan Momen Indah</a>
+  </section>
+</div>
+
+  <div id="layanan" class="scroll-mt-16 md:scroll-mt-[72px]">
+  <section aria-labelledby="judul-layanan" class="max-w-[1360px] mx-auto px-5 md:px-10 pt-12 md:pt-16 pb-14 md:pb-20">
+    <h2 id="judul-layanan" class="m-0 mx-auto text-center text-[26px] md:text-4xl font-bold">Berbagai Jenis Layanan Kami<br class="hidden md:block"> untuk Mengabadikan Momen Indah Anda</h2>
+<p class="mx-auto mt-4 md:mt-5 mb-10 md:mb-14 max-w-[40rem] text-center text-base md:text-xl leading-snug">Pilih paket foto yang sesuai dengan kebutuhan Anda, mulai dari sesi pribadi, keluarga, hingga layanan cetak dan editing.</p>
+    <ul id="daftar-layanan" aria-live="polite" class="list-none m-0 p-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-[30px]">
+  <li class="col-span-full text-center text-base text-[#555]">Memuat layanan…</li>
+</ul>
+  </section>
+</div>
+
+  <div id="panduan" class="scroll-mt-16 md:scroll-mt-[72px]">
+  <section aria-labelledby="judul-panduan" class="max-w-[1200px] mx-auto px-5 md:px-10 pt-12 md:pt-16 pb-14 md:pb-20">
+    <h2 id="judul-panduan" class="m-0 text-center text-[28px] md:text-4xl font-bold">Alur Praktis Pemesanan Studio</h2>
+<p class="mx-auto mt-4 md:mt-5 mb-10 md:mb-14 max-w-[40rem] text-center text-base md:text-xl leading-snug">Ikuti tujuh langkah mudah berikut untuk memesan sesi foto, dari memilih layanan hingga mengunduh hasil foto Anda.</p>
+    <ol class="list-none m-0 p-0 flex flex-wrap justify-center gap-6">
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">01</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Pilih Layanan</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Pilih layanan yang kami miliki, sesuaikan dengan kebutuhan Anda.</p>
+      </li>
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">02</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Buat Pemesanan</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Isi formulir pemesanan lengkap dan pastikan pemesanan sesuai dengan pilihan Anda, setelah mengisi formulir pemesanan, lakukan konfirmasi pemesanan.</p>
+      </li>
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">03</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Dapatkan Kode Unik</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Setelah konfirmasi pemesanan, Anda akan mendapatkan kode unik yang berfungsi untuk melakukan pembayaran, mengecek status pemesanan, dan mengambil/mengunduh hasil foto.</p>
+      </li>
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">04</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Pilih Metode Bayar</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Kami memiliki dua metode pembayaran, yaitu cash (di tempat) dan transfer melalui bank yang kami sediakan.</p>
+      </li>
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">05</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Lakukan Pembayaran</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Lakukan pembayaran sesuai metode pembayaran yang telah dipilih sebelumnya, pastikan setelah melakukan pembayaran mengupload bukti pembayaran.</p>
+      </li>
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">06</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Cek Status Pemesanan</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Kode unik yang Anda dapatkan, dapat digunakan untuk mengecek proses pemesanan secara berkala untuk mengetahui perkembangan pemesanan.</p>
+      </li>
+      <li class="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)] rounded-xl border-[3px] border-t-[14px] border-[#ffe100] bg-white px-4 pt-1 pb-5 shadow-[0_3px_5px_rgba(0,0,0,.3)]">
+        <span class="block text-[40px] font-bold leading-tight" aria-hidden="true">07</span>
+        <h3 class="m-0 text-[22px] font-semibold leading-tight">Ambil / Unduh Hasil Foto</h3>
+        <p class="m-0 mt-2 text-[13px] leading-snug md:text-justify">Pastikan status pemesanan selesai, setelah itu Anda dapat mengambil / mengunduh hasil foto yang telah tersedia.</p>
+      </li>
+    </ol>
+  </section>
+</div>
+
+  <div id="cek-pemesanan" class="scroll-mt-16 md:scroll-mt-[72px]">
+  <section aria-labelledby="judul-cek" class="max-w-[1200px] mx-auto px-5 md:px-10 pt-12 md:pt-20 pb-14 md:pb-20">
+    <h2 id="judul-cek" class="m-0 text-center text-[26px] md:text-4xl font-bold">Cek Pemesanan Anda secara Berkala</h2>
+<p class="mx-auto mt-4 md:mt-5 mb-10 md:mb-14 max-w-[44rem] text-center text-base md:text-xl leading-snug">Masukkan kode unik pemesanan Anda untuk melihat status pesanan,<br class="hidden md:block"> mulai dari pembayaran hingga hasil foto siap diambil.</p>
+
+<div class="mx-auto w-full max-w-[470px] rounded-[20px] garis-gradasi p-[3px] shadow-[0_4px_6px_rgba(0,0,0,.25)]">
+      <div class="rounded-[17px] bg-white px-6 py-8 md:px-12 md:py-10">
+        <h3 class="m-0 text-3xl md:text-4xl font-semibold leading-tight">Cek Pemesanan</h3>
+
+        <form id="form-cek" novalidate>
+          <label for="kode" class="block m-0 text-lg md:text-xl leading-tight text-[#555]">Masukkan Kode Unik Pemesanan</label>
+
+          <div class="mt-10 md:mt-14">
+            <input type="text" id="kode" name="kode" placeholder="SF-3WXWYZY" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required aria-describedby="err-kode"
+                   class="block w-full max-w-[300px] mx-auto h-[38px] px-4 text-center text-sm uppercase tracking-wide bg-[#eee] border-2 border-[#d6d6d6] rounded-full placeholder:text-[#888] focus:placeholder:text-transparent focus:outline-none aria-[invalid=true]:border-[#c62828]">
+            <p id="err-kode" role="alert" class="mt-1 mb-0 min-h-4 text-center text-xs text-[#c62828]"></p>
+          </div>
+
+          <button type="submit" id="btn-cek"
+                  class="mt-2 mx-auto flex h-9 w-full max-w-[200px] items-center justify-center gap-2 rounded-lg bg-black text-sm font-medium text-white shadow-[0_2px_4px_rgba(0,0,0,.35)] hover:bg-[#222] disabled:opacity-70 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1a1a]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="w-4 h-4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+            <span id="label-cek">Cek Status</span>
+          </button>
+          <p id="status" role="status" aria-live="polite" class="mt-3 mb-0 text-[13px] text-center"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+</main>
+<footer class="bg-gradient-to-r from-[#0050ff] to-[#4b82ff] text-white footer-brand-color">
+  <div class="max-w-[1400px] mx-auto px-6 md:px-16 pt-10 md:pt-12 pb-8 md:pb-10">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr_1.2fr] items-start gap-x-12 gap-y-10 lg:gap-x-16">
+
+      <a href="#home" aria-label="Flamboyan photo studio, ke atas"
+         class="flex flex-col items-center justify-self-center sm:col-span-2 lg:col-span-1 lg:justify-self-start leading-none text-white no-underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+        <svg viewBox="0 0 40 26" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round" class="w-[120px] md:w-[170px] h-auto" aria-hidden="true">
+          <path d="M20 2 C16 8 16 16 20 22 C24 16 24 8 20 2Z"/>
+          <path d="M20 22 C12 21 7 15 6 9 C12 9 17 14 20 22Z"/>
+          <path d="M20 22 C28 21 33 15 34 9 C28 9 23 14 20 22Z"/>
+          <path d="M20 22 C10 24 4 20 2 15 C8 14 15 17 20 22Z"/>
+          <path d="M20 22 C30 24 36 20 38 15 C32 14 25 17 20 22Z"/>
+        </svg>
+        <b class="mt-3 text-[26px] md:text-[34px] font-bold">Flamboyan</b>
+        <small class="mt-1.5 text-sm md:text-base font-semibold tracking-wide">photo - studio</small>
+      </a>
+
+      <nav aria-labelledby="ft-nav">
+        <h2 id="ft-nav" class="m-0 text-2xl md:text-[32px] font-bold leading-tight">Navigation</h2>
+        <ul class="list-none m-0 mt-4 p-0 space-y-2 text-base md:text-lg font-light leading-snug">
+          <li><a href="#home" class="text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Home</a></li>
+          <li><a href="#layanan" class="text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Layanan</a></li>
+          <li><a href="#panduan" class="text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Panduan</a></li>
+          <li><a href="#cek-pemesanan" class="text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cek Pemesanan</a></li>
+          <li><a href="Login.html" class="text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Login Internal</a></li>
+        </ul>
+      </nav>
+
+      <div>
+        <h2 class="m-0 text-2xl md:text-[32px] font-bold leading-tight">Contact</h2>
+        <ul class="list-none m-0 mt-4 p-0 space-y-3 text-base md:text-lg font-light leading-snug">
+          <li class="flex items-center gap-3">
+            <svg viewBox="0 0 24 24" class="w-6 h-6 shrink-0" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" fill="#fff"/><path d="m3.5 7.5 8.5 6 8.5-6" fill="none" stroke="var(--fbg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <a href="mailto:email123@gmail.com" class="text-white underline underline-offset-2 hover:no-underline break-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">email123@gmail.com</a>
+          </li>
+          <li class="flex items-center gap-3">
+            <svg viewBox="0 0 24 24" class="w-6 h-6 shrink-0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <a href="tel:+628123456789" class="text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">08123456789</a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sm:col-span-2 lg:col-span-1">
+        <h2 class="m-0 text-2xl md:text-[32px] font-bold leading-tight">Address</h2>
+        <address class="mt-4 max-w-[18rem] text-base md:text-lg font-light not-italic leading-snug">Jl. Raya Sukolilo No.65, Kec. Jabung, Kab. Malang, Jawa Timur</address>
+      </div>
+    </div>
+
+    <ul class="list-none m-0 mt-10 lg:mt-12 p-0 pt-6 border-t border-white/25 flex flex-wrap items-center justify-center lg:justify-end gap-x-8 gap-y-3 text-base md:text-lg font-light">
+      <li>
+        <a href="https://www.instagram.com/flamboyan.studio" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <svg viewBox="0 0 24 24" class="w-8 h-8" fill="#fff" fill-rule="evenodd" aria-hidden="true"><path d="M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.8a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4zM17.5 5.3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>
+          <span><span class="sr-only">Instagram: </span>flamboyan.studio</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://www.tiktok.com/@flamboyan.studio" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 text-white no-underline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <svg viewBox="0 0 24 24" class="w-8 h-8" fill="#fff" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+          <span><span class="sr-only">TikTok: </span>flamboyan.studio</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</footer>
+<script src="js/HalamanPelanggan.js"></script>
+</body>
+</html>

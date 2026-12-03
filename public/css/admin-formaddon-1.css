@@ -1,0 +1,6 @@
+body{font-family:'Inter',system-ui,sans-serif}
+  .sub-drag{cursor:grab}
+  .ghost{opacity:.4}
+  .field-error{border-color:#ef4444!important;background:#fef2f2!important}
+  .hdr.field-error{background:#dc2626!important;color:#fff}
+  .field-error.\!bg-white{background:#fef2f2!important;border-color:#ef4444!important}

@@ -1,0 +1,158 @@
+-- ============================================================
+-- SIMASIF - Skema PostgreSQL
+-- Tujuan: migrasi dari data/db.json ke PostgreSQL sebagai DB utama.
+--
+-- Pemakaian:
+--   psql -U postgres -d simasif_flamboyan_studio -f db/schema.sql
+--
+-- Catatan:
+--   * Semua kolom tanggal/waktu disimpan sebagai TEXT ISO 8601
+--     (mis. "2026-11-15T17:36:33+07:00") agar identik dengan
+--     format yang dipakai pada db.json lama. Tidak ada konversi
+--     di sisi aplikasi.
+--   * Susunan/array di dalam JSON (harga_pilihan, output,
+--     history, addons, dst.) disimpan sebagai JSONB.
+--   * ID tetap berupa TEXT dengan prefiks (s..., a..., o... dst.)
+--     supaya konsisten dengan format lama.
+-- ============================================================
+
+-- Tabel utama: layanan
+CREATE TABLE IF NOT EXISTS layanan (
+    id                TEXT PRIMARY KEY,
+    aktif             BOOLEAN NOT NULL,
+    sesi              INTEGER NOT NULL DEFAULT 0,
+    dibuat            TEXT NOT NULL,
+    nama              TEXT NOT NULL,
+    jenis_harga       TEXT NOT NULL CHECK (jenis_harga IN ('tunggal','pilihan')),
+    harga_tunggal     INTEGER,
+    harga_pilihan     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    keterangan_harga  TEXT NOT NULL CHECK (keterangan_harga IN ('layanan','foto')),
+    durasi            JSONB NOT NULL,
+    estimasi_hasil    JSONB,
+    maks_orang        INTEGER,
+    deskripsi         TEXT,
+    output            JSONB NOT NULL,
+    kebutuhan_jadwal  BOOLEAN NOT NULL,
+    tampil_publik     BOOLEAN NOT NULL
+);
+
+-- Tabel add-on (tergantung layanan)
+CREATE TABLE IF NOT EXISTS addon (
+    id                TEXT PRIMARY KEY,
+    layanan_id        TEXT NOT NULL REFERENCES layanan(id) ON DELETE CASCADE,
+    aktif             BOOLEAN NOT NULL,
+    urutan            INTEGER NOT NULL,
+    nama              TEXT NOT NULL,
+    jenis_harga       TEXT NOT NULL CHECK (jenis_harga IN ('tunggal','pilihan')),
+    harga_tunggal     INTEGER,
+    keterangan_harga  TEXT CHECK (keterangan_harga IN ('non','foto','pcs')),
+    pilihan_harga     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    deskripsi         TEXT,
+    durasi            JSONB
+);
+
+-- Tabel galeri layanan
+CREATE TABLE IF NOT EXISTS gallery (
+    id          TEXT PRIMARY KEY,
+    layanan_id  TEXT NOT NULL REFERENCES layanan(id) ON DELETE CASCADE,
+    url         TEXT NOT NULL,
+    caption     TEXT NOT NULL DEFAULT '',
+    cover       BOOLEAN NOT NULL DEFAULT FALSE,
+    urutan      INTEGER NOT NULL
+);
+
+-- Tabel pelanggan
+CREATE TABLE IF NOT EXISTS pelanggan (
+    id          TEXT PRIMARY KEY,
+    pemesanan   INTEGER NOT NULL DEFAULT 0,
+    berjalan    INTEGER NOT NULL DEFAULT 0,
+    terdaftar   TEXT NOT NULL,
+    nama        TEXT NOT NULL,
+    nomor       TEXT NOT NULL
+);
+
+-- Tabel akun internal (pegawai/owner)
+CREATE TABLE IF NOT EXISTS users (
+    id              TEXT PRIMARY KEY,
+    email           TEXT NOT NULL UNIQUE,
+    nama            TEXT NOT NULL,
+    role            TEXT NOT NULL CHECK (role IN ('owner','pegawai')),
+    password_hash   TEXT NOT NULL,
+    aktif           BOOLEAN NOT NULL DEFAULT TRUE,
+    pw_changed      BIGINT NOT NULL DEFAULT 0,
+    dibuat          TEXT NOT NULL,
+    terakhir_masuk  TEXT
+);
+
+-- Tabel pemesanan (snapshot saat pemesanan dibuat)
+CREATE TABLE IF NOT EXISTS pemesanan (
+    id               TEXT PRIMARY KEY,
+    kode             TEXT NOT NULL UNIQUE,
+    status           TEXT NOT NULL,
+    bayar            TEXT NOT NULL,
+    dibuat           TEXT NOT NULL,
+    pelanggan_id     TEXT NOT NULL REFERENCES pelanggan(id),
+    nama             TEXT NOT NULL,
+    nomor            TEXT NOT NULL,
+    layanan_id       TEXT NOT NULL REFERENCES layanan(id),
+    layanan          TEXT NOT NULL,
+    jadwal           TEXT,
+    durasi_menit     INTEGER NOT NULL,
+    pegawai          TEXT NOT NULL,
+    catatan_khusus   TEXT,
+    output           JSONB NOT NULL,
+    output_pilihan   JSONB NOT NULL,
+    pilihan_harga    TEXT,
+    harga_layanan    INTEGER NOT NULL,
+    jumlah_foto      INTEGER,
+    addons           JSONB NOT NULL,
+    total            INTEGER NOT NULL,
+    metode           TEXT,
+    bukti_file       TEXT,
+    bukti_waktu      TEXT,
+    bayar_referensi  TEXT,
+    bayar_alasan     TEXT NOT NULL DEFAULT '',
+    bayar_waktu      TEXT,
+    bayar_pegawai    TEXT,
+    history          JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+-- Tabel file foto (hasil & referensi)
+CREATE TABLE IF NOT EXISTS file_foto (
+    id            TEXT PRIMARY KEY,
+    pemesanan_id  TEXT NOT NULL REFERENCES pemesanan(id) ON DELETE CASCADE,
+    jenis         TEXT NOT NULL CHECK (jenis IN ('hasil','ref')),
+    file          TEXT NOT NULL,
+    caption       TEXT NOT NULL DEFAULT '',
+    ket           TEXT,
+    urutan        INTEGER NOT NULL,
+    dibuat        TEXT NOT NULL,
+    pegawai       TEXT NOT NULL,
+    nama_asli     TEXT,
+    ukuran        INTEGER
+);
+
+-- Tabel rate-limit auth (pembatas percobaan login/pemesanan publik)
+CREATE TABLE IF NOT EXISTS auth_limit (
+    key   TEXT PRIMARY KEY,
+    n     INTEGER NOT NULL DEFAULT 0,
+    t     BIGINT NOT NULL,
+    lock  BIGINT NOT NULL DEFAULT 0
+);
+
+-- ===== Indeks untuk pola akses yang ada di endpoint =====
+CREATE INDEX IF NOT EXISTS idx_addon_layanan       ON addon (layanan_id);
+CREATE INDEX IF NOT EXISTS idx_addon_layanan_order ON addon (layanan_id, urutan);
+CREATE INDEX IF NOT EXISTS idx_gallery_layanan     ON gallery (layanan_id);
+CREATE INDEX IF NOT EXISTS idx_gallery_order       ON gallery (layanan_id, urutan);
+CREATE INDEX IF NOT EXISTS idx_pelanggan_nomor     ON pelanggan (nomor);
+
+CREATE INDEX IF NOT EXISTS idx_pemesanan_pelanggan ON pemesanan (pelanggan_id);
+CREATE INDEX IF NOT EXISTS idx_pemesanan_layanan   ON pemesanan (layanan_id);
+CREATE INDEX IF NOT EXISTS idx_pemesanan_status    ON pemesanan (status);
+CREATE INDEX IF NOT EXISTS idx_pemesanan_bayar     ON pemesanan (bayar);
+CREATE INDEX IF NOT EXISTS idx_pemesanan_jadwal    ON pemesanan (jadwal);
+CREATE INDEX IF NOT EXISTS idx_pemesanan_dibuat    ON pemesanan (dibuat);
+
+CREATE INDEX IF NOT EXISTS idx_file_foto_pemesanan ON file_foto (pemesanan_id);
+CREATE INDEX IF NOT EXISTS idx_file_foto_order     ON file_foto (pemesanan_id, jenis, urutan);

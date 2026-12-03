@@ -1,0 +1,667 @@
+{
+    "layanan": [
+        {
+            "id": "s6a17497357",
+            "aktif": true,
+            "sesi": 1,
+            "dibuat": "2026-11-10T17:29:28+00:00",
+            "nama": "Self Studio",
+            "jenis_harga": "tunggal",
+            "harga_tunggal": 70000,
+            "harga_pilihan": [],
+            "keterangan_harga": "layanan",
+            "durasi": {
+                "nilai": 30,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": {
+                "nilai": 1,
+                "satuan": "Hari"
+            },
+            "maks_orang": 7,
+            "deskripsi": "Lorem Ipsum",
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Hard File (cetak) Ukuran 4R",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru",
+                        "Krem",
+                        "Abu - abu"
+                    ]
+                }
+            ],
+            "kebutuhan_jadwal": true,
+            "tampil_publik": true
+        },
+        {
+            "id": "s0711e95455",
+            "aktif": true,
+            "sesi": 0,
+            "dibuat": "2026-11-11T02:07:07+00:00",
+            "nama": "Cetak Kilat",
+            "jenis_harga": "pilihan",
+            "harga_tunggal": null,
+            "harga_pilihan": [
+                {
+                    "nama": "Hard File (Cetak)",
+                    "pilihan": [
+                        {
+                            "nama": "4 x 6",
+                            "harga": 2000
+                        },
+                        {
+                            "nama": "3 x 4 / 4 x 3 / 2 x3",
+                            "harga": 2500
+                        },
+                        {
+                            "nama": "3R",
+                            "harga": 4000
+                        },
+                        {
+                            "nama": "4R",
+                            "harga": 5000
+                        },
+                        {
+                            "nama": "15R/Rs",
+                            "harga": 20000
+                        },
+                        {
+                            "nama": "16Rs",
+                            "harga": 30000
+                        }
+                    ]
+                }
+            ],
+            "keterangan_harga": "layanan",
+            "durasi": {
+                "nilai": 1,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": null,
+            "maks_orang": null,
+            "deskripsi": "abcdefghijkl",
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru"
+                    ]
+                }
+            ],
+            "kebutuhan_jadwal": false,
+            "tampil_publik": true
+        },
+        {
+            "id": "s4f49e35ffb",
+            "aktif": true,
+            "sesi": 0,
+            "dibuat": "2026-11-11T02:08:36+00:00",
+            "nama": "Family Studio",
+            "jenis_harga": "tunggal",
+            "harga_tunggal": 130000,
+            "harga_pilihan": [],
+            "keterangan_harga": "layanan",
+            "durasi": {
+                "nilai": 30,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": {
+                "nilai": 1,
+                "satuan": "Hari"
+            },
+            "maks_orang": null,
+            "deskripsi": "abdefjklmn",
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru"
+                    ]
+                }
+            ],
+            "kebutuhan_jadwal": true,
+            "tampil_publik": true
+        },
+        {
+            "id": "sc71587b881",
+            "aktif": true,
+            "sesi": 0,
+            "dibuat": "2026-11-12T05:29:10+00:00",
+            "nama": "wowo",
+            "jenis_harga": "tunggal",
+            "harga_tunggal": 20000,
+            "harga_pilihan": [],
+            "keterangan_harga": "layanan",
+            "durasi": {
+                "nilai": 30,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": {
+                "nilai": 1,
+                "satuan": "Hari"
+            },
+            "maks_orang": 1,
+            "deskripsi": "abc",
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru"
+                    ]
+                }
+            ],
+            "kebutuhan_jadwal": true,
+            "tampil_publik": true
+        },
+        {
+            "id": "se07281bb34",
+            "aktif": true,
+            "sesi": 0,
+            "dibuat": "2026-11-12T05:30:02+00:00",
+            "nama": "Editing",
+            "jenis_harga": "tunggal",
+            "harga_tunggal": 5000,
+            "harga_pilihan": [],
+            "keterangan_harga": "foto",
+            "durasi": {
+                "nilai": 10,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": null,
+            "maks_orang": null,
+            "deskripsi": null,
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru"
+                    ]
+                }
+            ],
+            "kebutuhan_jadwal": false,
+            "tampil_publik": true
+        },
+        {
+            "id": "sca840ecee6",
+            "aktif": true,
+            "sesi": 0,
+            "dibuat": "2026-11-12T05:30:37+00:00",
+            "nama": "Scan Foto",
+            "jenis_harga": "tunggal",
+            "harga_tunggal": 2000,
+            "harga_pilihan": [],
+            "keterangan_harga": "foto",
+            "durasi": {
+                "nilai": 10,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": null,
+            "maks_orang": null,
+            "deskripsi": null,
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru"
+                    ]
+                }
+            ],
+            "kebutuhan_jadwal": false,
+            "tampil_publik": true
+        },
+        {
+            "id": "s3a7860a420",
+            "aktif": false,
+            "sesi": 0,
+            "dibuat": "2026-11-24T17:02:36+00:00",
+            "nama": "abc",
+            "jenis_harga": "pilihan",
+            "harga_tunggal": null,
+            "harga_pilihan": [
+                {
+                    "nama": "Hard File (Cetak)",
+                    "pilihan": [
+                        {
+                            "nama": "3 × 4",
+                            "harga": 2000
+                        },
+                        {
+                            "nama": "3R",
+                            "harga": 2000
+                        }
+                    ]
+                }
+            ],
+            "keterangan_harga": "layanan",
+            "durasi": {
+                "nilai": 10,
+                "satuan": "Menit"
+            },
+            "estimasi_hasil": null,
+            "maks_orang": null,
+            "deskripsi": null,
+            "output": [
+                {
+                    "nama": "10 Soft File Hasil Foto + Editing",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "1 Warna Background Bebas Pilih Warna",
+                    "tipe": "pilihan",
+                    "sub_pilihan": [
+                        "Merah",
+                        "Biru"
+                    ]
+                },
+                {
+                    "nama": "a",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "b",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                },
+                {
+                    "nama": "c",
+                    "tipe": "non",
+                    "sub_pilihan": []
+                }
+            ],
+            "kebutuhan_jadwal": true,
+            "tampil_publik": false
+        }
+    ],
+    "addon": [
+        {
+            "id": "adc1db64f6c",
+            "layanan_id": "s6a17497357",
+            "aktif": true,
+            "urutan": 1,
+            "nama": "Hard File (Cetak)",
+            "jenis_harga": "pilihan",
+            "harga_tunggal": null,
+            "keterangan_harga": null,
+            "pilihan_harga": [
+                {
+                    "nama": "3 × 4",
+                    "harga": 2000,
+                    "keterangan": "pcs"
+                },
+                {
+                    "nama": "3R",
+                    "harga": 2000,
+                    "keterangan": "pcs"
+                },
+                {
+                    "nama": "editing",
+                    "harga": 5000,
+                    "keterangan": "pcs"
+                }
+            ],
+            "deskripsi": null,
+            "durasi": {
+                "nilai": 10,
+                "satuan": "Menit"
+            }
+        },
+        {
+            "id": "ac16c20af59",
+            "layanan_id": "s6a17497357",
+            "aktif": true,
+            "urutan": 0,
+            "nama": "abc",
+            "jenis_harga": "pilihan",
+            "harga_tunggal": null,
+            "keterangan_harga": null,
+            "pilihan_harga": [
+                {
+                    "nama": "3 × 4",
+                    "harga": 2000,
+                    "keterangan": "non"
+                },
+                {
+                    "nama": "3R",
+                    "harga": 2000,
+                    "keterangan": "pcs"
+                }
+            ],
+            "deskripsi": null,
+            "durasi": null
+        },
+        {
+            "id": "a1137203142",
+            "layanan_id": "s0711e95455",
+            "aktif": true,
+            "urutan": 1,
+            "nama": "Hard File (Cetak)",
+            "jenis_harga": "pilihan",
+            "harga_tunggal": null,
+            "keterangan_harga": null,
+            "pilihan_harga": [
+                {
+                    "nama": "3 × 4",
+                    "harga": 2000,
+                    "keterangan": "pcs"
+                },
+                {
+                    "nama": "3R",
+                    "harga": 2000,
+                    "keterangan": "pcs"
+                }
+            ],
+            "deskripsi": null,
+            "durasi": null
+        }
+    ],
+    "gallery": [
+        {
+            "id": "g9589a354df",
+            "layanan_id": "s4f49e35ffb",
+            "url": "/uploads/img_75a70c42df.jpg",
+            "caption": "",
+            "cover": true,
+            "urutan": 0
+        },
+        {
+            "id": "g1a28c655b4",
+            "layanan_id": "s0711e95455",
+            "url": "/uploads/img_cb6c7b336a.jpg",
+            "caption": "",
+            "cover": true,
+            "urutan": 0
+        },
+        {
+            "id": "g039d2ff792",
+            "layanan_id": "se07281bb34",
+            "url": "/uploads/img_ec5da88ea7.jpg",
+            "caption": "",
+            "cover": true,
+            "urutan": 0
+        },
+        {
+            "id": "gd6fabf9c26",
+            "layanan_id": "sca840ecee6",
+            "url": "/uploads/img_ae5148ee69.jpg",
+            "caption": "",
+            "cover": true,
+            "urutan": 0
+        },
+        {
+            "id": "gdb188b0e22",
+            "layanan_id": "s6a17497357",
+            "url": "/uploads/img_078be15afb.jpg",
+            "caption": "",
+            "cover": true,
+            "urutan": 0
+        },
+        {
+            "id": "g623c4cef14",
+            "layanan_id": "sc71587b881",
+            "url": "/uploads/img_67592e1b8d.jpg",
+            "caption": "",
+            "cover": true,
+            "urutan": 0
+        }
+    ],
+    "pelanggan": [
+        {
+            "id": "c41d1a4dff2",
+            "pemesanan": 1,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T01:15:52+00:00",
+            "nama": "Ayu Wardatul Widad",
+            "nomor": "08123456789"
+        },
+        {
+            "id": "cb392f8376d",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T01:16:31+00:00",
+            "nama": "Ibrahim Movic",
+            "nomor": "0818765432"
+        },
+        {
+            "id": "c92832c6f6c",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T01:17:19+00:00",
+            "nama": "M Rayyan Abie Dewanata",
+            "nomor": "0817654328"
+        },
+        {
+            "id": "c7a3cd889a5",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T01:18:19+00:00",
+            "nama": "Rivaldo Aditya Putra",
+            "nomor": "08139876542"
+        },
+        {
+            "id": "c35670ffc1a",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T05:10:52+00:00",
+            "nama": "Smith",
+            "nomor": "08145627889"
+        },
+        {
+            "id": "c9bfdddf31e",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T05:12:15+00:00",
+            "nama": "Muhammad Risky",
+            "nomor": "08142356457"
+        },
+        {
+            "id": "ca8bf474aa2",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T05:12:52+00:00",
+            "nama": "Yogi Putra Laksana",
+            "nomor": "081272656276"
+        },
+        {
+            "id": "c6b7a08bbce",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T05:16:08+00:00",
+            "nama": "Citra Arum",
+            "nomor": "08177666864"
+        },
+        {
+            "id": "c82205b2ee9",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T05:16:52+00:00",
+            "nama": "Zahra Syakila",
+            "nomor": "081562526878"
+        },
+        {
+            "id": "c563b7d9318",
+            "pemesanan": 0,
+            "berjalan": 0,
+            "terdaftar": "2026-11-12T05:17:34+00:00",
+            "nama": "Putri Febria",
+            "nomor": "0815556265678"
+        }
+    ],
+    "pemesanan": [
+        {
+            "id": "ofb708b2d1e",
+            "kode": "SS-S399WF",
+            "status": "Selesai",
+            "bayar": "Lunas",
+            "dibuat": "2026-11-15T17:36:33+07:00",
+            "pelanggan_id": "c41d1a4dff2",
+            "nama": "Ayu Wardatul Widad",
+            "nomor": "08123456789",
+            "layanan_id": "s6a17497357",
+            "layanan": "Self Studio",
+            "jadwal": "2026-11-20T10:00:00+07:00",
+            "durasi_menit": 30,
+            "pegawai": "Belum Ditentukan",
+            "catatan_khusus": null,
+            "output": [
+                "10 Soft File Hasil Foto + Editing",
+                "1 Hard File (cetak) Ukuran 4R",
+                "1 Warna Background Bebas Pilih Warna"
+            ],
+            "output_pilihan": [
+                {
+                    "output": "1 Warna Background Bebas Pilih Warna",
+                    "pilihan": "Merah"
+                }
+            ],
+            "pilihan_harga": null,
+            "harga_layanan": 70000,
+            "addons": [],
+            "total": 70000,
+            "history": [
+                {
+                    "status": "Pemesanan Dibuat",
+                    "waktu": "2026-11-15T17:36:33+07:00",
+                    "aktor": "Pelanggan/Sistem",
+                    "teks": "Pemesanan Dibuat Pelanggan",
+                    "catatan": ""
+                },
+                {
+                    "status": "Menunggu Pembayaran",
+                    "waktu": "2026-11-15T17:56:15+07:00",
+                    "aktor": "Anonimus",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                },
+                {
+                    "status": "Pembayaran Diverifikasi",
+                    "waktu": "2026-11-17T19:43:03+07:00",
+                    "aktor": "Anonimus",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                },
+                {
+                    "status": "Terjadwal",
+                    "waktu": "2026-11-17T19:43:11+07:00",
+                    "aktor": "Anonimus",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                },
+                {
+                    "status": "Sesi Foto",
+                    "waktu": "2026-11-17T19:43:48+07:00",
+                    "aktor": "Anonimus",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                },
+                {
+                    "status": "Proses Editing",
+                    "waktu": "2026-11-18T14:48:26+07:00",
+                    "aktor": "Risky",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                },
+                {
+                    "status": "Hasil Siap",
+                    "waktu": "2026-11-18T14:48:29+07:00",
+                    "aktor": "Risky",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                },
+                {
+                    "status": "Selesai",
+                    "waktu": "2026-11-18T14:48:31+07:00",
+                    "aktor": "Risky",
+                    "teks": "Pemesanan Diperbarui Pegawai",
+                    "catatan": ""
+                }
+            ]
+        }
+    ],
+    "file_foto": [
+        {
+            "id": "fba75345761",
+            "pemesanan_id": "o7d5d65f6fe",
+            "jenis": "hasil",
+            "file": "ff_88c0c5c71d.jpg",
+            "caption": "ababsasj",
+            "ket": null,
+            "urutan": 0,
+            "dibuat": "2026-11-22T22:43:01+07:00",
+            "pegawai": "Risky"
+        }
+    ],
+    "users": [
+        {
+            "id": "u8360a50839",
+            "email": "pegawai@studio.com",
+            "nama": "Risky",
+            "role": "pegawai",
+            "password_hash": "$2y$12$8y7udoQXeWzAey1LocLSrOXuE6TL44wvULkEIAd/n1c1BcRo3xMnW",
+            "aktif": true,
+            "pw_changed": 0,
+            "dibuat": "2026-11-18T02:57:57+00:00",
+            "terakhir_masuk": "2026-11-25T00:05:38+07:00"
+        },
+        {
+            "id": "ue98d40e03d",
+            "email": "pegawai2@studio.com",
+            "nama": "Movic",
+            "role": "pegawai",
+            "password_hash": "$2y$12$sYsg7NRkacAlKWy.0G44HucfQd5Sub3g2bKAxncwEwqwaW1uE7bSy",
+            "aktif": true,
+            "pw_changed": 0,
+            "dibuat": "2026-11-18T15:50:23+00:00",
+            "terakhir_masuk": "2026-11-18T22:51:16+07:00"
+        }
+    ],
+    "auth_limit": []
+}

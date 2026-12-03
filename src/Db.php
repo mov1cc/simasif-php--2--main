@@ -1,0 +1,473 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/DbConfig.php';
+
+/**
+ * Penyimpanan PostgreSQL via PDO. Antarmuka read()/write() tetap
+ * array-shaped seperti JSON dulu (kunci: layanan, addon, gallery,
+ * pelanggan, pemesanan, file_foto, users, auth_limit) sehingga
+ * seluruh endpoint, validator, dan halaman tidak perlu diubah.
+ *
+ * Strategi konsistensi (pengganti flock):
+ *   - Db::write($fn) membuka transaksi, membaca snapshot ke array,
+ *     menjalankan callback (mutasi lokal), lalu jika status < 400
+ *     menyinkronkan array ke DB dan COMMIT. Kalau status >= 400,
+ *     transaksi di-ROLLBACK sehingga DB tidak berubah.
+ *   - Pembacaan biasa (Db::read()) tidak menahan transaksi.
+ *
+ * Strategi penulisan (replace-all):
+ *   Demi kesetiaan dengan model lama (selalu menulis ulang seluruh
+ *   berkas), Db::write() menyinkronkan ulang isi seluruh tabel.
+ *   Urutan insert mengikuti dependensi FK. Cocok untuk volume data
+ *   kecil-menengah; bila nanti dibutuhkan, sisipkan diffing di sini.
+ */
+final class Db
+{
+    private const EMPTY = [
+        'layanan' => [], 'addon' => [], 'gallery' => [], 'pelanggan' => [],
+        'pemesanan' => [], 'file_foto' => [], 'users' => [], 'auth_limit' => [],
+    ];
+
+    /** @var \PDO|null */
+    private static $pdo = null;
+
+    /** @var array|null cache Db::read() per-request */
+    private static $cache = null;
+
+    /* =========================================================
+     * Koneksi
+     * ========================================================= */
+
+    public static function pdo(): \PDO
+    {
+        if (self::$pdo !== null) return self::$pdo;
+        $cfg = DbConfig::load();
+        $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $cfg['host'], $cfg['port'], $cfg['dbname']);
+        try {
+            self::$pdo = new \PDO($dsn, $cfg['user'], $cfg['pass'], [
+                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+                \PDO::ATTR_EMULATE_PREPARES => false,
+            ]);
+            // set search_path supaya schema bisa dikonfigurasi
+            if ($cfg['schema'] !== '' && $cfg['schema'] !== 'public') {
+                self::$pdo->exec('SET search_path TO "' . str_replace('"', '""', $cfg['schema']) . '", public');
+            }
+        } catch (\PDOException $e) {
+            throw new \RuntimeException('Koneksi PostgreSQL gagal: ' . $e->getMessage(), 500);
+        }
+        return self::$pdo;
+    }
+
+    /** Reset koneksi (untuk testing atau rotasi credential). */
+    public static function resetConnection(): void
+    {
+        self::$pdo = null;
+        self::$cache = null;
+    }
+
+    /* =========================================================
+     * Baca
+     * ========================================================= */
+
+    /**
+     * Susun struktur sama persis dengan db.json lama (lihat EMPTY).
+     * Hasilnya dicache di level request agar pembacaan berulang
+     * (Auth::user, dsb.) tidak membebani DB.
+     *
+     * @return array<string,mixed>
+     */
+    public static function read(): array
+    {
+        if (self::$cache !== null) return self::$cache;
+        $pdo = self::pdo();
+        $db = self::EMPTY;
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM layanan ORDER BY dibuat ASC, id ASC') as $r) {
+            $db['layanan'][] = [
+                'id' => $r['id'], 'aktif' => (bool) $r['aktif'], 'sesi' => (int) $r['sesi'],
+                'dibuat' => $r['dibuat'], 'nama' => $r['nama'],
+                'jenis_harga' => $r['jenis_harga'],
+                'harga_tunggal' => $r['harga_tunggal'] !== null ? (int) $r['harga_tunggal'] : null,
+                'harga_pilihan' => self::jsonb($r['harga_pilihan']),
+                'keterangan_harga' => $r['keterangan_harga'],
+                'durasi' => self::jsonb($r['durasi']),
+                'estimasi_hasil' => $r['estimasi_hasil'] !== null ? self::jsonb($r['estimasi_hasil']) : null,
+                'maks_orang' => $r['maks_orang'] !== null ? (int) $r['maks_orang'] : null,
+                'deskripsi' => $r['deskripsi'],
+                'output' => self::jsonb($r['output']),
+                'kebutuhan_jadwal' => (bool) $r['kebutuhan_jadwal'],
+                'tampil_publik' => (bool) $r['tampil_publik'],
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM addon ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
+            $db['addon'][] = [
+                'id' => $r['id'], 'layanan_id' => $r['layanan_id'], 'aktif' => (bool) $r['aktif'],
+                'urutan' => (int) $r['urutan'], 'nama' => $r['nama'],
+                'jenis_harga' => $r['jenis_harga'],
+                'harga_tunggal' => $r['harga_tunggal'] !== null ? (int) $r['harga_tunggal'] : null,
+                'keterangan_harga' => $r['keterangan_harga'],
+                'pilihan_harga' => self::jsonb($r['pilihan_harga']),
+                'deskripsi' => $r['deskripsi'],
+                'durasi' => $r['durasi'] !== null ? self::jsonb($r['durasi']) : null,
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM gallery ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
+            $db['gallery'][] = [
+                'id' => $r['id'], 'layanan_id' => $r['layanan_id'], 'url' => $r['url'],
+                'caption' => $r['caption'], 'cover' => (bool) $r['cover'],
+                'urutan' => (int) $r['urutan'],
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM pelanggan ORDER BY terdaftar ASC, id ASC') as $r) {
+            $db['pelanggan'][] = [
+                'id' => $r['id'], 'pemesanan' => (int) $r['pemesanan'], 'berjalan' => (int) $r['berjalan'],
+                'terdaftar' => $r['terdaftar'], 'nama' => $r['nama'], 'nomor' => $r['nomor'],
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM users ORDER BY dibuat ASC, id ASC') as $r) {
+            $db['users'][] = [
+                'id' => $r['id'], 'email' => $r['email'], 'nama' => $r['nama'], 'role' => $r['role'],
+                'password_hash' => $r['password_hash'], 'aktif' => (bool) $r['aktif'],
+                'pw_changed' => (int) $r['pw_changed'],
+                'dibuat' => $r['dibuat'], 'terakhir_masuk' => $r['terakhir_masuk'],
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM pemesanan ORDER BY dibuat ASC, id ASC') as $r) {
+            $db['pemesanan'][] = [
+                'id' => $r['id'], 'kode' => $r['kode'], 'status' => $r['status'], 'bayar' => $r['bayar'],
+                'dibuat' => $r['dibuat'],
+                'pelanggan_id' => $r['pelanggan_id'], 'nama' => $r['nama'], 'nomor' => $r['nomor'],
+                'layanan_id' => $r['layanan_id'], 'layanan' => $r['layanan'],
+                'jadwal' => $r['jadwal'], 'durasi_menit' => (int) $r['durasi_menit'],
+                'pegawai' => $r['pegawai'], 'catatan_khusus' => $r['catatan_khusus'],
+                'output' => self::jsonb($r['output']),
+                'output_pilihan' => self::jsonb($r['output_pilihan']),
+                'pilihan_harga' => $r['pilihan_harga'],
+                'harga_layanan' => (int) $r['harga_layanan'],
+                'jumlah_foto' => $r['jumlah_foto'] !== null ? (int) $r['jumlah_foto'] : null,
+                'addons' => self::jsonb($r['addons']),
+                'total' => (int) $r['total'],
+                'metode' => $r['metode'],
+                'bukti_file' => $r['bukti_file'], 'bukti_waktu' => $r['bukti_waktu'],
+                'bayar_referensi' => $r['bayar_referensi'],
+                'bayar_alasan' => $r['bayar_alasan'],
+                'bayar_waktu' => $r['bayar_waktu'], 'bayar_pegawai' => $r['bayar_pegawai'],
+                'history' => self::jsonb($r['history']),
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM file_foto ORDER BY pemesanan_id ASC, jenis ASC, urutan ASC, id ASC') as $r) {
+            $db['file_foto'][] = [
+                'id' => $r['id'], 'pemesanan_id' => $r['pemesanan_id'], 'jenis' => $r['jenis'],
+                'file' => $r['file'], 'caption' => $r['caption'], 'ket' => $r['ket'],
+                'urutan' => (int) $r['urutan'], 'dibuat' => $r['dibuat'], 'pegawai' => $r['pegawai'],
+                'nama_asli' => $r['nama_asli'],
+                'ukuran' => $r['ukuran'] !== null ? (int) $r['ukuran'] : null,
+            ];
+        }
+
+        foreach (self::fetchAll($pdo, 'SELECT * FROM auth_limit') as $r) {
+            $db['auth_limit'][$r['key']] = [
+                'n' => (int) $r['n'], 't' => (int) $r['t'], 'lock' => (int) $r['lock'],
+            ];
+        }
+
+        self::$cache = $db;
+        return $db;
+    }
+
+    /* =========================================================
+     * Tulis
+     * ========================================================= */
+
+    /**
+     * Jalankan $fn(array &$db): array{0:int,1:array} di bawah transaksi.
+     * Mutasi hanya disimpan bila status < 400. Mengembalikan [status, body].
+     *
+     * @param callable(array<string,mixed>): array{0:int,1:array} $fn
+     * @return array{0:int,1:array}
+     */
+    public static function write(callable $fn): array
+    {
+        self::$cache = null;
+        $pdo = self::pdo();
+        $pdo->beginTransaction();
+        try {
+            $db = self::read(); // di dalam transaksi, snapshot konsisten
+            [$code, $body] = $fn($db);
+            if ($code < 400) {
+                self::truncateAll($pdo);
+                self::insertAll($pdo, $db);
+                $pdo->commit();
+            } else {
+                $pdo->rollBack();
+            }
+            return [$code, $body];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        } finally {
+            self::$cache = null;
+        }
+    }
+
+    /**
+     * Ganti seluruh isi DB dengan array yang diberikan (dipakai migrasi).
+     * Bentuknya identik dengan struktur db.json lama.
+     *
+     * @param array<string,mixed> $db
+     */
+    public static function replaceAll(array $db): void
+    {
+        self::$cache = null;
+        $pdo = self::pdo();
+        $pdo->beginTransaction();
+        try {
+            self::truncateAll($pdo);
+            self::insertAll($pdo, $db + self::EMPTY);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        } finally {
+            self::$cache = null;
+        }
+    }
+
+    /* =========================================================
+     * Internal: truncate + insert
+     * ========================================================= */
+
+    private static function truncateAll(\PDO $pdo): void
+    {
+        // CASCADE: urutan不重要; RESTART IDENTITY: tidak dipakai tapi aman
+        $pdo->exec('TRUNCATE TABLE file_foto, pemesanan, gallery, addon, pelanggan, layanan, users, auth_limit RESTART IDENTITY CASCADE');
+    }
+
+    /** @param array<string,mixed> $db */
+    private static function insertAll(\PDO $pdo, array $db): void
+    {
+        self::insertLayanan($pdo, $db['layanan'] ?? []);
+        self::insertAddon($pdo, $db['addon'] ?? []);
+        self::insertGallery($pdo, $db['gallery'] ?? []);
+        self::insertPelanggan($pdo, $db['pelanggan'] ?? []);
+        self::insertUsers($pdo, $db['users'] ?? []);
+        self::insertPemesanan($pdo, $db['pemesanan'] ?? []);
+        self::insertFileFoto($pdo, $db['file_foto'] ?? []);
+        self::insertAuthLimit($pdo, $db['auth_limit'] ?? []);
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertLayanan(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO layanan (id, aktif, sesi, dibuat, nama, jenis_harga, harga_tunggal, harga_pilihan,
+                keterangan_harga, durasi, estimasi_hasil, maks_orang, deskripsi, output, kebutuhan_jadwal, tampil_publik)
+             VALUES (:id, :aktif, :sesi, :dibuat, :nama, :jh, :ht, :hp::jsonb, :kh, :dur::jsonb,
+                :eh::jsonb, :mo, :desk, :out::jsonb, :kj, :tp)'
+        );
+        foreach ($rows as $r) {
+            $params = [
+    ':id' => $r['id'],
+    ':aktif' => self::b((bool) $r['aktif']),
+    ':sesi' => (int) $r['sesi'],
+    ':dibuat' => $r['dibuat'],
+    ':nama' => $r['nama'],
+    ':jh' => $r['jenis_harga'],
+    ':ht' => $r['harga_tunggal'],
+    ':hp' => self::jsonEncode($r['harga_pilihan']),
+    ':kh' => $r['keterangan_harga'],
+    ':dur' => self::jsonEncode($r['durasi']),
+    ':eh' => $r['estimasi_hasil'] === null
+        ? null
+        : self::jsonEncode($r['estimasi_hasil']),
+    ':mo' => $r['maks_orang'],
+    ':desk' => $r['deskripsi'],
+    ':out' => self::jsonEncode($r['output']),
+    ':kj' => self::b((bool) $r['kebutuhan_jadwal']),
+    ':tp' => self::b((bool) $r['tampil_publik']),
+];
+
+$stmt->execute($params);
+        }
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertAddon(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO addon (id, layanan_id, aktif, urutan, nama, jenis_harga, harga_tunggal,
+                keterangan_harga, pilihan_harga, deskripsi, durasi)
+             VALUES (:id, :lid, :aktif, :urutan, :nama, :jh, :ht, :kh, :ph::jsonb, :desk, :dur::jsonb)'
+        );
+        foreach ($rows as $r) {
+            $stmt->execute([
+                ':id' => $r['id'], ':lid' => $r['layanan_id'],
+                ':aktif' => self::b((bool) $r['aktif']),
+                ':urutan' => (int) $r['urutan'], ':nama' => $r['nama'], ':jh' => $r['jenis_harga'],
+                ':ht' => $r['harga_tunggal'], ':kh' => $r['keterangan_harga'],
+                ':ph' => self::jsonEncode($r['pilihan_harga'] ?? []),
+                ':desk' => $r['deskripsi'],
+                ':dur' => $r['durasi'] === null ? null : self::jsonEncode($r['durasi']),
+            ]);
+        }
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertGallery(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO gallery (id, layanan_id, url, caption, cover, urutan)
+             VALUES (:id, :lid, :url, :cap, :cover, :urutan)'
+        );
+        foreach ($rows as $r) {
+            $stmt->execute([
+                ':id' => $r['id'], ':lid' => $r['layanan_id'], ':url' => $r['url'],
+                ':cap' => $r['caption'] ?? '', ':cover' => self::b((bool) $r['cover']),
+                ':urutan' => (int) $r['urutan'],
+            ]);
+        }
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertPelanggan(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO pelanggan (id, pemesanan, berjalan, terdaftar, nama, nomor)
+             VALUES (:id, :p, :b, :t, :nama, :nomor)'
+        );
+        foreach ($rows as $r) {
+            $stmt->execute([
+                ':id' => $r['id'], ':p' => (int) $r['pemesanan'], ':b' => (int) $r['berjalan'],
+                ':t' => $r['terdaftar'], ':nama' => $r['nama'], ':nomor' => $r['nomor'],
+            ]);
+        }
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertUsers(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO users (id, email, nama, role, password_hash, aktif, pw_changed, dibuat, terakhir_masuk)
+             VALUES (:id, :email, :nama, :role, :hash, :aktif, :pwc, :dibuat, :terakhir)'
+        );
+        foreach ($rows as $r) {
+            $stmt->execute([
+                ':id' => $r['id'], ':email' => $r['email'], ':nama' => $r['nama'], ':role' => $r['role'],
+                ':hash' => $r['password_hash'], ':aktif' => self::b((bool) $r['aktif']),
+                ':pwc' => (int) ($r['pw_changed'] ?? 0),
+                ':dibuat' => $r['dibuat'], ':terakhir' => $r['terakhir_masuk'] ?? null,
+            ]);
+        }
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertPemesanan(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO pemesanan (id, kode, status, bayar, dibuat, pelanggan_id, nama, nomor,
+                layanan_id, layanan, jadwal, durasi_menit, pegawai, catatan_khusus,
+                output, output_pilihan, pilihan_harga, harga_layanan, jumlah_foto, addons, total,
+                metode, bukti_file, bukti_waktu, bayar_referensi, bayar_alasan, bayar_waktu, bayar_pegawai, history)
+             VALUES (:id, :kode, :status, :bayar, :dibuat, :pid, :nama, :nomor,
+                :lid, :layanan, :jadwal, :durasi, :pegawai, :catatan,
+                :out::jsonb, :out_pil::jsonb, :ph, :hl, :jf, :addons::jsonb, :total,
+                :metode, :bukti, :bwaktu, :bref, :balasan, :bwt, :bpeg, :history::jsonb)'
+        );
+        foreach ($rows as $r) {
+            $stmt->execute([
+                ':id' => $r['id'], ':kode' => $r['kode'], ':status' => $r['status'], ':bayar' => $r['bayar'],
+                ':dibuat' => $r['dibuat'],
+                ':pid' => $r['pelanggan_id'], ':nama' => $r['nama'], ':nomor' => $r['nomor'],
+                ':lid' => $r['layanan_id'], ':layanan' => $r['layanan'],
+                ':jadwal' => $r['jadwal'], ':durasi' => (int) $r['durasi_menit'],
+                ':pegawai' => $r['pegawai'], ':catatan' => $r['catatan_khusus'],
+                ':out' => self::jsonEncode($r['output'] ?? []),
+                ':out_pil' => self::jsonEncode($r['output_pilihan'] ?? []),
+                ':ph' => $r['pilihan_harga'] ?? null,
+                ':hl' => (int) $r['harga_layanan'],
+                ':jf' => $r['jumlah_foto'] ?? null,
+                ':addons' => self::jsonEncode($r['addons'] ?? []),
+                ':total' => (int) $r['total'],
+                ':metode' => $r['metode'] ?? null,
+                ':bukti' => $r['bukti_file'] ?? null, ':bwaktu' => $r['bukti_waktu'] ?? null,
+                ':bref' => $r['bayar_referensi'] ?? null,
+                ':balasan' => $r['bayar_alasan'] ?? '',
+                ':bwt' => $r['bayar_waktu'] ?? null, ':bpeg' => $r['bayar_pegawai'] ?? null,
+                ':history' => self::jsonEncode($r['history'] ?? []),
+            ]);
+        }
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function insertFileFoto(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare(
+            'INSERT INTO file_foto (id, pemesanan_id, jenis, file, caption, ket, urutan, dibuat, pegawai, nama_asli, ukuran)
+             VALUES (:id, :pid, :jenis, :file, :cap, :ket, :urutan, :dibuat, :pegawai, :nama_asli, :ukuran)'
+        );
+        foreach ($rows as $r) {
+            $stmt->execute([
+                ':id' => $r['id'], ':pid' => $r['pemesanan_id'], ':jenis' => $r['jenis'],
+                ':file' => $r['file'], ':cap' => $r['caption'] ?? '', ':ket' => $r['ket'],
+                ':urutan' => (int) $r['urutan'], ':dibuat' => $r['dibuat'], ':pegawai' => $r['pegawai'],
+                ':nama_asli' => $r['nama_asli'] ?? null, ':ukuran' => $r['ukuran'] ?? null,
+            ]);
+        }
+    }
+
+    /** @param array<string,array{n:int,t:int,lock:int}> $rows */
+    private static function insertAuthLimit(\PDO $pdo, array $rows): void
+    {
+        if (!$rows) return;
+        $stmt = $pdo->prepare('INSERT INTO auth_limit (key, n, t, lock) VALUES (:k, :n, :t, :l)');
+        foreach ($rows as $k => $r) {
+            $stmt->execute([':k' => $k, ':n' => (int) $r['n'], ':t' => (int) $r['t'], ':l' => (int) $r['lock']]);
+        }
+    }
+
+    /* =========================================================
+     * Util
+     * ========================================================= */
+
+    /** @return array<int,array<string,mixed>> */
+    private static function fetchAll(\PDO $pdo, string $sql): array
+    {
+        $out = [];
+        foreach ($pdo->query($sql, \PDO::FETCH_ASSOC) as $row) $out[] = $row;
+        return $out;
+    }
+
+    private static function jsonb(?string $raw): mixed
+    {
+        return $raw === null ? null : json_decode($raw, true);
+    }
+
+    private static function jsonEncode(mixed $v): string
+    {
+        return json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * PHP bool -> literal PostgreSQL 'true'/'false'.
+     * PDO_PGSQL dengan EMULATE_PREPARES=false mengirim PHP false sebagai
+     * string kosong, yang ditolak kolom BOOLEAN. String literal aman.
+     */
+    private static function b(bool $v): string
+    {
+        return $v ? 'true' : 'false';
+    }
+}

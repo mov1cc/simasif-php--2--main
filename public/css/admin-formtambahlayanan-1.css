@@ -1,0 +1,3 @@
+.drag-handle,.sub-drag{cursor:grab}
+  .ghost{opacity:.4;background:#f3f4f6}
+  .field-error{border-color:#ef4444!important;background:#fef2f2!important}
