@@ -22,6 +22,7 @@ require_once dirname(__DIR__, 2) . '/src/PublikStatusApi.php';
 require_once dirname(__DIR__, 2) . '/src/DashboardOwner.php';
 require_once dirname(__DIR__, 2) . '/src/Laporan.php';
 require_once dirname(__DIR__, 2) . '/src/LaporanPendapatan.php';
+require_once dirname(__DIR__, 2) . '/src/AuditLog.php';
 
 const MAX_GALLERY = 8;
 const MAX_BYTES = 5 * 1048576;
@@ -178,7 +179,8 @@ function savePemesanan(): never
 function saveLayanan(?string $id): never
 {
     $b = readJson();
-    [$code, $body] = Db::write(function (array &$db) use ($b, $id) {
+    $old = null;
+    [$code, $body] = Db::write(function (array &$db) use ($b, $id, &$old) {
         $errors = ValidateService::validate($b, function (string $n) use ($db, $id) {
             foreach ($db['layanan'] as $l) if ($l['id'] !== $id && same($l['nama'], $n)) return true;
             return false;
@@ -211,6 +213,7 @@ function saveLayanan(?string $id): never
         if ($id !== null) {
             $i = findIdx($db['layanan'], $id);
             if ($i === null) return [404, ['error' => 'Layanan tidak ditemukan.']];
+            $old = $db['layanan'][$i];
             $db['layanan'][$i] = array_merge($db['layanan'][$i], $data, ['aktif' => $data['tampil_publik']]);
             return [200, ['ok' => true, 'data' => $db['layanan'][$i]]];
         }
@@ -218,6 +221,11 @@ function saveLayanan(?string $id): never
         $db['layanan'][] = $row;
         return [201, ['ok' => true, 'data' => $row]];
     });
+        $nama = $body['data']['nama'] ?? null;
+        AuditLog::ok($code, 'Layanan', $id === null ? 'Tambah layanan' : 'Ubah layanan',
+        ['id' => $body['data']['id'] ?? $id, 'nama' => $nama] + ($id === null ? [] : ['perubahan' => AuditLog::diff($old, $body['data'] ?? null,
+            ['nama', 'harga_tunggal', 'harga_pilihan', 'keterangan_harga', 'durasi', 'estimasi_hasil',
+            'maks_orang', 'deskripsi', 'output', 'kebutuhan_jadwal', 'tampil_publik'])]));
     out($code, $body);
 }
 
@@ -225,7 +233,8 @@ function saveLayanan(?string $id): never
 function saveAddOn(?string $id): never
 {
     $b = readJson();
-    [$code, $body] = Db::write(function (array &$db) use ($b, $id) {
+    $old = null;
+        [$code, $body] = Db::write(function (array &$db) use ($b, $id, &$old) {
         $ei = $id !== null ? findIdx($db['addon'], $id) : null;
         $lid = $ei !== null ? $db['addon'][$ei]['layanan_id'] : (is_array($b) ? ($b['layanan_id'] ?? null) : null);
         if (!is_string($lid) || findIdx($db['layanan'], $lid) === null)
@@ -251,6 +260,7 @@ function saveAddOn(?string $id): never
             'durasi' => ($b['durasi'] ?? null) === null ? null : ['nilai' => $b['durasi']['nilai'], 'satuan' => $b['durasi']['satuan']],
         ];
         if ($ei !== null) {
+            $old = $db['addon'][$ei];
             $db['addon'][$ei] = array_merge($db['addon'][$ei], $data);
             return [200, ['ok' => true, 'data' => $db['addon'][$ei]]];
         }
@@ -259,6 +269,16 @@ function saveAddOn(?string $id): never
         $db['addon'][] = $row;
         return [201, ['ok' => true, 'data' => $row]];
     });
+        AuditLog::ok($code, 'Layanan', $id === null ? 'Tambah add on' : 'Ubah add on', [
+        'id' => $body['data']['id'] ?? $id,
+        'nama' => $body['data']['nama'] ?? null,
+        'layanan_id' => $body['data']['layanan_id'] ?? null,
+        ] + ($id === null ? [] : [
+        'perubahan' => AuditLog::diff($old, $body['data'] ?? null, [
+        'nama', 'jenis_harga', 'harga_tunggal', 'keterangan_harga',
+        'pilihan_harga', 'deskripsi', 'durasi'
+        ])
+    ]));
     out($code, $body);
 }
 
@@ -266,13 +286,15 @@ function saveAddOn(?string $id): never
 function savePelanggan(?string $id): never
 {
     $b = readJson();
-    [$code, $body] = Db::write(function (array &$db) use ($b, $id) {
+    $old = null;
+    [$code, $body] = Db::write(function (array &$db) use ($b, $id, &$old) {
         $ei = null;
         if ($id !== null) {
             $ei = findIdx($db['pelanggan'], $id);
             if ($ei === null) return [404, ['error' => 'Pelanggan tidak ditemukan.']];
             if (($db['pelanggan'][$ei]['berjalan'] ?? 0) > 0)
                 return [409, ['error' => 'Pelanggan masih punya pemesanan yang sedang berjalan.']];
+            $old = $db['pelanggan'][$ei];
         }
         $errors = ValidatePelanggan::validate($b, function (string $n) use ($db, $id) {
             $c0 = ValidatePelanggan::canon($n);
@@ -291,6 +313,11 @@ function savePelanggan(?string $id): never
         $db['pelanggan'][] = $row;
         return [201, ['ok' => true, 'data' => $row]];
     });
+
+    AuditLog::ok($code, 'Pelanggan', $id === null ? 'Tambah pelanggan' : 'Ubah pelanggan', [
+        'id' => $body['data']['id'] ?? $id, 'nama' => $body['data']['nama'] ?? null, 'nomor' => $body['data']['nomor'] ?? null,
+    ] + ($id === null ? [] : ['perubahan' => AuditLog::diff($old, $body['data'] ?? null, ['nama', 'nomor'])]));
+
     out($code, $body);
 }
 
@@ -335,6 +362,14 @@ if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
             foreach (['tampil_publik', 'aktif'] as $k) if (array_key_exists($k, $b)) $db['layanan'][$i][$k] = $b[$k];
             return [200, ['ok' => true, 'data' => $db['layanan'][$i]]];
         });
+
+        AuditLog::ok($c, 'Layanan', 'Ubah status tampil layanan', [
+        'id' => $id,
+        'nama' => $body['data']['nama'] ?? null,
+        'tampil_publik' => $body['data']['tampil_publik'] ?? null,
+        'aktif' => $body['data']['aktif'] ?? null
+    ]);
+
         out($c, $body);
     }
     if ($m === 'DELETE') {
@@ -348,6 +383,12 @@ if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
             $db['gallery'] = array_values(array_filter($db['gallery'], fn($g) => $g['layanan_id'] !== $id));
             return [200, ['ok' => true]];
         });
+
+        AuditLog::ok($c, 'Layanan', 'Hapus layanan', [
+        'id' => $id,
+        'nama' => $db['layanan'][$i]['nama']
+        ]);
+
         out($c, $body);
     }
 }
@@ -391,6 +432,13 @@ if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
             $db['addon'][$i]['aktif'] = $b['aktif'];
             return [200, ['ok' => true, 'data' => $db['addon'][$i]]];
         });
+
+        AuditLog::ok($c, 'Layanan', 'Ubah status add on', [
+        'id' => $id,
+        'nama' => $db['addon'][$i]['nama'],
+        'aktif' => $b['aktif']
+        ]);
+
         out($c, $body);
     }
     if ($m === 'DELETE') {
@@ -398,6 +446,12 @@ if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
             $db['addon'] = array_values(array_filter($db['addon'], fn($a) => $a['id'] !== $id));
             return [200, ['ok' => true]];
         });
+
+        AuditLog::ok($c, 'Layanan', 'Hapus add on', [
+        'id' => $id,
+        'nama' => $db['addon'][$i]['nama']
+        ]);
+
         out($c, $body);
     }
 }
@@ -425,6 +479,10 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
             $db['gallery'][] = $g;
             return [201, ['ok' => true, 'data' => $g]];
         });
+        AuditLog::ok($c, 'Layanan', 'Unggah gambar galeri', [
+        'layanan_id' => $lid,
+        'gambar_id' => $body['data']['id'] ?? null
+        ]);
         out($c, $body);
     }
 
@@ -483,6 +541,12 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
                 gNorm($db, $lid);
                 return [200, ['ok' => true]];
             });
+
+            AuditLog::ok($c, 'Layanan', 'Hapus gambar galeri', [
+            'layanan_id' => $lid,
+            'gambar_id' => $gid
+            ]);
+
             out($c, $body);
         }
     }
@@ -508,6 +572,9 @@ if (preg_match('#^/api/pelanggan/([\w-]+)$#', $p, $r)) {
             array_splice($db['pelanggan'], $i, 1);
             return [200, ['ok' => true]];
         });
+
+                AuditLog::ok($c, 'Pelanggan', 'Hapus pelanggan', ['id' => $id, 'nama' => $db['pelanggan'][$i]['nama']]);
+
         out($c, $body);
     }
 }
@@ -580,6 +647,12 @@ if (preg_match('#^/api/pemesanan/([\w-]+)(/status|/pembayaran)?$#', $p, $r)) {
             }
             return [200, ['ok' => true, 'data' => pemDetail($o)]];
         });
+
+                AuditLog::ok($c, 'Workflow', 'Ubah Status Pemesanan', [
+            'dari' => $db['pemesanan'][$i]['status'], 'ke' => $body['data']['status'] ?? null,
+            'catatan' => V::str($b['catatan'] ?? null) ?: null,
+            'kode_unik' => $body['data']['kode'] ?? null, 'pemesanan_id' => $id]);
+
         out($c, $body);
     }
 }
@@ -646,6 +719,23 @@ if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
     $d = LaporanPendapatan::data($db, $dari, $sampai, $status);
     $d['dicetak_oleh'] = $u['nama'];
     $d['dicetak_pada'] = nowIso();
+    out(200, ['data' => $d]);
+}
+
+/* --- audit log (hanya role owner) --- */
+if ($p === '/api/audit-log' && $m === 'GET') {
+    $db = Db::read();
+    $u = Auth::user($db);
+    if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
+    if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses audit log.']);
+    $dari = qs('dari'); $sampai = qs('sampai'); $modul = qs('modul'); $pengguna = qs('pengguna');
+    if ($err = AuditLog::validate($dari, $sampai, $modul)) out(422, ['errors' => $err]);
+    header('Cache-Control: no-store');
+    $d = AuditLog::query($dari, $sampai, $modul, $pengguna, ctype_digit(qs('halaman')) ? (int) qs('halaman') : 1);
+    $d['filter'] = [
+        'modul' => AuditLog::MODUL,
+        'pengguna' => array_map(fn($x) => ['nama' => $x['nama'], 'role' => ucfirst($x['role'])], $db['users']),
+    ];
     out(200, ['data' => $d]);
 }
 

@@ -197,6 +197,9 @@ final class TransaksiApi
             $db['pemesanan'][$i] = $o;
             return [200, ['ok' => true, 'data' => self::row($o)]];
         });
+        // upload()
+AuditLog::ok($c, 'Pembayaran', 'Unggah bukti pembayaran', [
+    'kode_unik' => $body['data']['kode'] ?? null, 'transaksi_id' => $id]);
         out($c, $body);
     }
 
@@ -226,6 +229,8 @@ final class TransaksiApi
             $db['pemesanan'][$i] = $o;
             return [200, ['ok' => true, 'data' => self::row($o)]];
         });
+        AuditLog::ok($c, 'Pembayaran', 'Ubah metode pembayaran', [
+    'metode' => $m, 'kode_unik' => $body['data']['kode'] ?? null, 'transaksi_id' => $id]);
         out($c, $body);
     }
 
@@ -246,6 +251,10 @@ final class TransaksiApi
             $db['pemesanan'][$i] = $o;
             return [200, ['ok' => true, 'data' => self::row($o)]];
         });
+        // verifikasi()
+AuditLog::ok($c, 'Pembayaran', 'Verifikasi pembayaran (lunas)', [
+    'metode' => $body['data']['metode'] ?? null, 'kode_unik' => $body['data']['kode'] ?? null,
+    'jumlah_bayar' => $body['data']['jumlah'] ?? null, 'transaksi_id' => $id]);
         out($c, $body);
     }
 
@@ -273,6 +282,10 @@ final class TransaksiApi
             $db['pemesanan'][$i] = $o;   // pelanggan bisa unggah ulang: bisaBayar() masih true
             return [200, ['ok' => true, 'data' => self::row($o)]];
         });
+        // tolak()
+AuditLog::ok($c, 'Pembayaran', 'Tolak pembayaran', [
+    'metode' => $body['data']['metode'] ?? null, 'kode_unik' => $body['data']['kode'] ?? null,
+    'alasan' => $alasan ?: null, 'transaksi_id' => $id]);
         out($c, $body);
     }
 }

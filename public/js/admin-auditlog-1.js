@@ -1,27 +1,4 @@
-/* ====== DATA CONTOH (ganti dengan GET /api/audit-log?dari=&sampai=&modul=&pengguna=&halaman=) ====== */
-const USERS = [['Risky', 'Pegawai'], ['Ayu Wardatul Widad', 'Pegawai'], ['Aldo', 'Pegawai'], ['Abie', 'Pegawai'], ['Anonimus', 'Owner']];
 const MODUL_COLOR = { Auth: '#C8C8C8', Workflow: '#6A9BFF', Pembayaran: '#4DF04D', User: '#FFB000', Layanan: '#B388FF', Pelanggan: '#7BF0FF' };
-const MODULS = Object.keys(MODUL_COLOR);
-const FLOW = ['pemesanan_dibuat', 'menunggu_pembayaran', 'pembayaran_diverifikasi', 'terjadwal', 'sesi_foto', 'proses_editing', 'hasil_siap', 'selesai'];
-const NOW = new Date();
-const KODE = i => 'SF-' + Array.from({ length: 6 }, (_, k) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(i * 7 + k * 11 + 3) % 32]).join('');
-// aktivitas -> [modul, judul, pembuat detail]
-const ACT = [
-  ['Auth', 'Login Berhasil', (i, u) => ({ role: u[1].toLowerCase(), email: u[0].split(' ')[0].toLowerCase() + '@simasif.local' })],
-  ['Auth', 'Logout', null],
-  ['Workflow', 'Ubah Status Pemesanan', i => { const f = i % 7; return { ke: FLOW[f + 1], dari: FLOW[f], catatan: i % 4 === 0 ? 'Foto sudah dicek pelanggan' : null, kode_unik: KODE(i), pemesanan_id: 10 + (i % 40) }; }],
-  ['Pembayaran', 'Verifikasi pembayaran (lunas)', i => ({ metode: i % 2 ? 'transfer' : 'langsung', kode_unik: KODE(i), jumlah_bayar: [75000, 120000, 30000, 45000][i % 4] + '.00', transaksi_id: 1 + (i % 60) })],
-  ['Pembayaran', 'Tolak pembayaran', i => ({ metode: 'transfer', kode_unik: KODE(i), alasan: 'Nominal tidak sesuai', transaksi_id: 1 + (i % 60) })],
-  ['User', 'Ubah akun pegawai', i => ({ id: 1 + (i % 4), perubahan: { nama: { ke: 'Ayu Wardatul Widad', dari: 'Pegawai Demo' } } })],
-  ['Layanan', 'Ubah harga layanan', i => ({ id: 1 + (i % 6), perubahan: { harga_tunggal: { ke: 75000, dari: 70000 } } })],
-  ['Pelanggan', 'Tambah pelanggan', i => ({ id: 20 + i, nama: 'Pelanggan Baru', nomor: '08123456789' })]
-];
-const ACT_PATTERN = [0, 2, 3, 1, 0, 2, 5, 0, 1, 3, 4, 0, 2, 6, 1, 7, 0, 2, 3, 1];
-const logs = Array.from({ length: 174 }, (_, i) => {
-  const [modul, judul, mk] = ACT[ACT_PATTERN[i % ACT_PATTERN.length]], u = USERS[(i * 3 + (i % 5)) % USERS.length];
-  const d = new Date(NOW.getTime() - i * 372 * 60000);
-  return { id: 'l' + i, waktu: d, user: u[0], role: u[1], modul, aktivitas: judul, detail: mk ? mk(i, u) : null, ip: i % 6 === 5 ? '192.168.1.' + (10 + i % 40) : '127.0.0.1' };
-});
 
 /* ====== HELPER ====== */
 const $ = id => document.getElementById(id);
@@ -30,26 +7,49 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDT = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function showRange(msg) { const e = $('eRange'); e.textContent = msg || ''; e.classList.toggle('hidden', !msg); }
 
-/* ====== FILTER ====== */
-$('modulF').innerHTML = '<option value="semua">Semua Modul</option>' + MODULS.map(m => `<option>${m}</option>`).join('');
-$('userF').innerHTML = '<option value="semua">Semua Pengguna</option>' + USERS.map(u => `<option>${esc(u[0])}</option>`).join('');
+/* ====== STATE ====== */
 const today = new Date(); today.setHours(0, 0, 0, 0);
 $('dari').value = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29));
 $('sampai').value = ymd(today);
-let filt = { dari: parse($('dari').value), sampai: parse($('sampai').value), modul: 'semua', user: 'semua' }, page = 1, open = new Set();
-const PER = 10;
-function applyFilter() {
-  const a = $('dari').value, b = $('sampai').value, e = $('eRange');
-  if (!a || !b) { e.textContent = 'Tanggal awal dan akhir wajib diisi.'; e.classList.remove('hidden'); return; }
-  if (parse(a) > parse(b)) { e.textContent = 'Tanggal akhir tidak boleh sebelum tanggal awal.'; e.classList.remove('hidden'); return; }
-  e.classList.add('hidden');
-  filt = { dari: parse(a), sampai: parse(b), modul: $('modulF').value, user: $('userF').value }; page = 1;
+let filt = { dari: parse($('dari').value), sampai: parse($('sampai').value), modul: 'semua', user: 'semua' };
+let page = 1, reqId = 0, filterReady = false, R = { data: [], total: 0, halaman: 1, halaman_total: 1 };
+const open = new Set();
+
+/* ====== DATA (GET /api/audit-log) ====== */
+function fillFilters(f) {
+  if (filterReady) return;
+  $('modulF').innerHTML = '<option value="semua">Semua Modul</option>' + f.modul.map(m => `<option>${esc(m)}</option>`).join('');
+  $('userF').innerHTML = '<option value="semua">Semua Pengguna</option>' + f.pengguna.map(u => `<option>${esc(u.nama)}</option>`).join('');
+  filterReady = true;
+}
+async function load() {
+  const my = ++reqId;
+  const qs = new URLSearchParams({ dari: ymd(filt.dari), sampai: ymd(filt.sampai), modul: filt.modul, pengguna: filt.user, halaman: page });
+  try {
+    const res = await fetch('/api/audit-log?' + qs, { cache: 'no-store' });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401) return location.replace('Login.html');
+    if (res.status === 403) return location.replace('Dashboard.html');
+    if (res.status === 422) return showRange(Object.values(d.errors || {}).join(' '));
+    if (!res.ok) throw new Error(d.error || 'HTTP ' + res.status);
+    if (my !== reqId) return;   // abaikan respons usang
+    R = d.data;
+    R.data = R.data.map(l => ({ ...l, waktu: new Date(l.waktu) }));
+    page = R.halaman;
+    fillFilters(R.filter);
+  } catch (e) { $('rows').innerHTML = `<p class="text-sm text-red-600 text-center py-10">Gagal memuat audit log: ${esc(e.message)}</p>`; return; }
   render();
 }
-function filtered() {
-  const end = new Date(filt.sampai); end.setDate(end.getDate() + 1);
-  return logs.filter(l => l.waktu >= filt.dari && l.waktu < end && (filt.modul === 'semua' || l.modul === filt.modul) && (filt.user === 'semua' || l.user === filt.user));
+function applyFilter() {
+  const a = $('dari').value, b = $('sampai').value;
+  if (!a || !b) return showRange('Tanggal awal dan akhir wajib diisi.');
+  if (parse(a) > parse(b)) return showRange('Tanggal akhir tidak boleh sebelum tanggal awal.');
+  showRange('');
+  filt = { dari: parse(a), sampai: parse(b), modul: $('modulF').value, user: $('userF').value };
+  page = 1;
+  load();
 }
 
 /* ====== TAMPILAN ====== */
@@ -61,16 +61,14 @@ function row(l) {
     <div class="text-center"><div class="font-semibold text-sm">${esc(l.user)}</div><div class="text-[10px] text-gray-500">${esc(l.role)}</div></div>
     <div class="text-center"><span class="inline-block text-sm font-semibold px-4 py-0.5 rounded-lg" style="background:${MODUL_COLOR[l.modul] || '#C8C8C8'}">${esc(l.modul)}</span></div>
     <div class="min-w-0"><div class="font-semibold text-sm">${esc(l.aktivitas)}</div>
-      ${l.detail ? `<button type="button" data-toggle-log="${l.id}" aria-expanded="${isOpen}" class="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-black"><i class="fa-solid ${isOpen ? 'fa-caret-down' : 'fa-caret-right'} w-3"></i> Detail</button>
+      ${l.detail ? `<button type="button" data-toggle-log="${esc(l.id)}" aria-expanded="${isOpen}" class="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-black"><i class="fa-solid ${isOpen ? 'fa-caret-down' : 'fa-caret-right'} w-3"></i> Detail</button>
         ${isOpen ? `<pre class="mt-2 bg-[#F7F7F7] border border-gray-200 rounded-lg p-3 text-[10px] leading-snug font-mono overflow-auto max-h-64 max-w-md">${esc(JSON.stringify(l.detail, null, 2))}</pre>` : ''}` : ''}</div>
     <div class="text-center font-semibold text-sm">${esc(l.ip)}</div></div>`;
 }
 function render() {
-  const all = filtered(), pages = Math.max(1, Math.ceil(all.length / PER));
-  page = Math.min(Math.max(page, 1), pages);
-  $('sub').textContent = `Riwayat aktivitas pengguna internal. Total ${all.length} catatan.`;
-  $('rows').innerHTML = all.length ? all.slice((page - 1) * PER, page * PER).map(row).join('') : '<p class="text-sm text-gray-500 text-center py-10">Tidak ada catatan pada filter ini.</p>';
-  renderPager(pages);
+  $('sub').textContent = `Riwayat aktivitas pengguna internal. Total ${R.total} catatan.`;
+  $('rows').innerHTML = R.data.length ? R.data.map(row).join('') : '<p class="text-sm text-gray-500 text-center py-10">Tidak ada catatan pada filter ini.</p>';
+  renderPager(R.halaman_total);
 }
 function renderPager(pages) {
   const nav = 'w-9 h-9 rounded-full bg-white text-black border border-gray-200 flex items-center justify-center shadow-md disabled:opacity-40 disabled:cursor-not-allowed';
@@ -82,19 +80,13 @@ function renderPager(pages) {
     <div class="bg-white border border-gray-200 rounded-full px-1.5 py-1 flex items-center gap-1 shadow-md">${nums}</div>
     <button type="button" class="${nav}" ${page >= pages ? 'disabled' : ''} data-page="${page + 1}" title="Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>`;
 }
-function goPage(nextPage) { page = nextPage; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function goPage(n) { page = n; window.scrollTo({ top: 0, behavior: 'smooth' }); load(); }
 
+/* ====== EVENT ====== */
 const toggleSb = () => document.body.classList.toggle('sb-hidden');
 document.body.classList.add('sb-hidden');
-
-document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]').forEach(button => button.addEventListener('click', toggleSb));
-document.querySelectorAll('#dari, #sampai, #modulF, #userF').forEach(input => input.addEventListener('change', applyFilter));
-$('rows').addEventListener('click', event => {
-  const button = event.target.closest('[data-toggle-log]');
-  if (button) toggle(button.dataset.toggleLog);
-});
-$('pager').addEventListener('click', event => {
-  const button = event.target.closest('[data-page]');
-  if (button && !button.disabled) goPage(Number(button.dataset.page));
-});
-render();
+document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]').forEach(b => b.addEventListener('click', toggleSb));
+document.querySelectorAll('#dari, #sampai, #modulF, #userF').forEach(i => i.addEventListener('change', applyFilter));
+$('rows').addEventListener('click', e => { const b = e.target.closest('[data-toggle-log]'); if (b) toggle(b.dataset.toggleLog); });
+$('pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) goPage(Number(b.dataset.page)); });
+load();

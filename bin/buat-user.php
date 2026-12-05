@@ -8,6 +8,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once dirname(__DIR__) . '/src/Db.php';
 require_once dirname(__DIR__) . '/src/ValidateAuth.php';
+require_once dirname(__DIR__) . '/src/AuditLog.php';
 
 [, $email, $nama, $role] = array_pad($argv, 4, '');
 $email = ValidateAuth::email($email);
@@ -24,7 +25,7 @@ $pw = rtrim((string) fgets(STDIN), "\r\n");
 if (!$win) { system('stty echo'); echo PHP_EOL; }
 if (($err = ValidateAuth::passwordError($pw)) !== '') { fwrite(STDERR, $err . "\n"); exit(1); }
 
-[, $res] = Db::write(function (array &$db) use ($email, $nama, $role, $pw) {
+[$code, $res] = Db::write(function (array &$db) use ($email, $nama, $role, $pw) {
     $hash = password_hash($pw, PASSWORD_DEFAULT);
     foreach ($db['users'] as $i => $u) {
         if ($u['email'] !== $email) continue;
@@ -37,4 +38,6 @@ if (($err = ValidateAuth::passwordError($pw)) !== '') { fwrite(STDERR, $err . "\
     ];
     return [201, ['msg' => 'Akun dibuat.']];
 });
+AuditLog::record('User', $code === 201 ? 'Buat akun pegawai/owner' : 'Ubah akun / reset password',
+    ['email' => $email, 'nama' => $nama, 'role' => $role], ['id' => null, 'nama' => 'CLI', 'role' => 'sistem']);
 echo $res['msg'], PHP_EOL;

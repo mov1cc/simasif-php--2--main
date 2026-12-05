@@ -62,16 +62,43 @@ final class AuthApi
             return [200, []];
         });
 
-        if (!$ok) out(401, ['error' => 'Email atau password salah.']);
-        Auth::signIn($u['id']);
-        out(200, ['ok' => true, 'data' => Auth::publicUser($u)]);
+        if (!$ok) {
+    AuditLog::record(
+        'Auth',
+        'Login Gagal',
+        ['email' => $email],
+        [
+            'id' => null,
+            'nama' => $u['nama'] ?? '-',
+            'role' => $u['role'] ?? '-'
+        ]
+    );
+
+    out(401, ['error' => 'Email atau password salah.']);
+}
+
+Auth::signIn($u['id']);
+
+AuditLog::record(
+    'Auth',
+    'Login Berhasil',
+    ['role' => $u['role'], 'email' => $u['email']],
+    Auth::publicUser($u)
+);
+
+out(200, ['ok' => true, 'data' => Auth::publicUser($u)]);
     }
 
     private static function logout(): never
     {
         self::needJson();
-        Auth::signOut();
-        header('Clear-Site-Data: "cache"');
+
+        if ($cu = Auth::user(Db::read())) {
+        AuditLog::record('Auth', 'Logout', null, $cu);
+    }
+    Auth::signOut();
+
+    header('Clear-Site-Data: "cache"');
         out(200, ['ok' => true]);
     }
 
