@@ -1,12 +1,22 @@
 /* ====== DATA CONTOH (ganti dengan GET /api/pegawai) ====== */
 const dt = (d, h, m) => new Date(2026, 11, d, h, m);
-let staff = [
-  { id: 'p1', nama: 'Ayu Wardatul Widad', email: 'pegawai1@flamboyan.com', nomor: '081234567892', aktif: true, login: dt(5, 11, 10) },
-  { id: 'p2', nama: 'Risky', email: 'pegawai2@flamboyan.com', nomor: '081234567893', aktif: false, login: dt(5, 11, 10) },
-  { id: 'p3', nama: 'Aldo', email: 'pegawai3@flamboyan.com', nomor: '081234567894', aktif: true, login: dt(4, 16, 42) },
-  { id: 'p4', nama: 'Abie', email: 'pegawai4@flamboyan.com', nomor: '081234567895', aktif: true, login: null }
-];
-let seq = 10, editId = null;
+
+let staff = [], editId = null;
+
+async function api(url, opt = {}) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { location.replace('Login.html'); throw new Error('Belum masuk.'); }
+  if (res.status === 403) { location.replace('Dashboard.html'); throw new Error('Akses ditolak.'); }
+  if (!res.ok) { const e = new Error(data.error || Object.values(data.errors || {}).join(' ') || 'HTTP ' + res.status); e.status = res.status; e.data = data; throw e; }
+  return data;
+}
+const toStaff = p => ({ ...p, login: p.login ? new Date(p.login) : null });
+async function load() {
+  try { staff = (await api('/api/pegawai')).data.map(toStaff); }
+  catch (e) { toast('Gagal memuat pegawai: ' + e.message); }
+  render();
+}
 
 /* ====== HELPER ====== */
 const $ = id => document.getElementById(id);
@@ -32,18 +42,21 @@ function render() {
         <button type="button" data-action="delete" data-staff-id="${esc(p.id)}" title="Hapus akun" class="bg-[#FF8A8A] hover:bg-[#ff7474] text-black text-sm px-2.5 py-0.5 rounded-md"><i class="fa-regular fa-trash-can"></i></button>
       </div></div>`).join('') : '<p class="text-sm text-gray-500 text-center py-10">Belum ada akun pegawai.</p>';
 }
-function setActive(id, on) {
+async function setActive(id, on) {
   const p = staff.find(x => x.id === id); if (!p) return;
   const msg = on ? `Aktifkan kembali akun "${p.nama}"?` : `Nonaktifkan akun "${p.nama}"? Pegawai ini langsung tidak bisa login atau mengakses sistem.`;
   if (!confirm(msg)) return;
-  p.aktif = on;   // sambungkan ke PATCH /api/pegawai/:id { aktif }; backend wajib memutus sesi login saat dinonaktifkan
-  render(); toast(on ? `Akun ${p.nama} diaktifkan.` : `Akun ${p.nama} dinonaktifkan.`);
+  try { await api('/api/pegawai/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ aktif: on }) }); }
+  catch (e) { return toast('Gagal mengubah status: ' + e.message); }
+  p.aktif = on; render();
+  toast(on ? `Akun ${p.nama} diaktifkan.` : `Akun ${p.nama} dinonaktifkan.`);
 }
-function delStaff(id) {
+async function delStaff(id) {
   const p = staff.find(x => x.id === id); if (!p) return;
   if (!confirm(`Hapus akun "${p.nama}"? Tindakan ini tidak bisa dibatalkan.\nJika pegawai pernah memproses pemesanan atau pembayaran, sebaiknya cukup dinonaktifkan.`)) return;
-  staff = staff.filter(x => x.id !== id);   // sambungkan ke DELETE /api/pegawai/:id; backend sebaiknya menolak jika pegawai punya riwayat aktivitas
-  render(); toast('Akun pegawai dihapus.');
+  try { await api('/api/pegawai/' + encodeURIComponent(id), { method: 'DELETE' }); }
+  catch (e) { return toast(e.message); }
+  staff = staff.filter(x => x.id !== id); render(); toast('Akun pegawai dihapus.');
 }
 
 /* ====== VALIDASI ====== */
@@ -106,16 +119,28 @@ function openForm(id) {
 }
 function closeForm() { $('formModal').classList.add('hidden'); $('formModal').classList.remove('flex'); }
 function toggleSandi() { const i = $('fSandi'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('eyeIco').className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye'; }
-function saveForm() {
+async function saveForm() {
   const nama = $('fNama').value.trim().replace(/\s+/g, ' '), email = $('fEmail').value.trim(), nomor = $('fNomor').value.trim(), sandi = $('fSandi').value;
   const errs = { nama: checkNama(nama, true), email: checkEmail(email, true), nomor: checkNomor(nomor, true), sandi: checkSandi(sandi, true) };
   Object.keys(errs).forEach(f => showErr(f, errs[f]));
   const first = Object.keys(errs).find(f => errs[f]);
   if (first) return $(FIELDS[first][0]).focus();
-  // sambungkan ke POST /api/pegawai atau PUT /api/pegawai/:id { nama, email, nomor, sandi? }; backend wajib hash kata sandi & validasi ulang
-  if (editId) { Object.assign(staff.find(p => p.id === editId), { nama, email, nomor }); toast('Data pegawai diperbarui.'); }
-  else { staff.push({ id: 'p' + (++seq), nama, email, nomor, aktif: true, login: null }); toast('Pegawai ditambahkan.'); }
-  closeForm(); render();
+
+  const body = { nama, email, nomor: nomor || null };
+  if (sandi) body.password = sandi;
+  const btn = document.querySelector('[data-action="save"]'); btn.disabled = true;
+  try {
+    const url = editId ? '/api/pegawai/' + encodeURIComponent(editId) : '/api/pegawai';
+    const d = (await api(url, { method: editId ? 'PUT' : 'POST', body: JSON.stringify(body) })).data;
+    if (editId) { Object.assign(staff.find(p => p.id === editId), toStaff(d)); toast('Data pegawai diperbarui.'); }
+    else { staff.push(toStaff(d)); toast('Pegawai ditambahkan.'); }
+    closeForm(); render();
+  } catch (e) {
+    if (e.status === 422) {                       // validasi backend -> tampilkan di field
+      const er = e.data.errors || {};
+      showErr('nama', er.nama); showErr('email', er.email); showErr('nomor', er.nomor); showErr('sandi', er.password);
+    } else toast('Gagal menyimpan: ' + e.message);
+  } finally { btn.disabled = false; }
 }
 
 document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]').forEach(button => button.addEventListener('click', () => document.body.classList.toggle('sb-hidden')));
@@ -138,4 +163,4 @@ $('rows').addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeForm(); });
 document.body.classList.add('sb-hidden');
-render();
+load();

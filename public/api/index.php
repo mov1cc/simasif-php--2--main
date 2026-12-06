@@ -23,6 +23,7 @@ require_once dirname(__DIR__, 2) . '/src/DashboardOwner.php';
 require_once dirname(__DIR__, 2) . '/src/Laporan.php';
 require_once dirname(__DIR__, 2) . '/src/LaporanPendapatan.php';
 require_once dirname(__DIR__, 2) . '/src/AuditLog.php';
+require_once dirname(__DIR__, 2) . '/src/PegawaiApi.php';
 
 const MAX_GALLERY = 8;
 const MAX_BYTES = 5 * 1048576;
@@ -746,5 +747,6 @@ PublikStatusApi::handle($m, $p);
 FileFotoApi::handle($m, $p);
 TransaksiApi::handle($m, $p);
 AuthApi::handle($m, $p);
+PegawaiApi::handle($m, $p);
 
 out(404, ['error' => 'Endpoint tidak ditemukan.']);

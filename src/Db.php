@@ -132,10 +132,11 @@ final class Db
         foreach (self::fetchAll($pdo, 'SELECT * FROM users ORDER BY dibuat ASC, id ASC') as $r) {
             $db['users'][] = [
                 'id' => $r['id'], 'email' => $r['email'], 'nama' => $r['nama'], 'role' => $r['role'],
+                'nomor' => $r['nomor'] ?? null,                       // BARU
                 'password_hash' => $r['password_hash'], 'aktif' => (bool) $r['aktif'],
                 'pw_changed' => (int) $r['pw_changed'],
                 'dibuat' => $r['dibuat'], 'terakhir_masuk' => $r['terakhir_masuk'],
-            ];
+        ];
         }
 
         foreach (self::fetchAll($pdo, 'SELECT * FROM pemesanan ORDER BY dibuat ASC, id ASC') as $r) {
@@ -359,12 +360,13 @@ $stmt->execute($params);
     {
         if (!$rows) return;
         $stmt = $pdo->prepare(
-            'INSERT INTO users (id, email, nama, role, password_hash, aktif, pw_changed, dibuat, terakhir_masuk)
-             VALUES (:id, :email, :nama, :role, :hash, :aktif, :pwc, :dibuat, :terakhir)'
+            'INSERT INTO users (id, email, nama, role, nomor, password_hash, aktif, pw_changed, dibuat, terakhir_masuk)
+            VALUES (:id, :email, :nama, :role, :nomor, :hash, :aktif, :pwc, :dibuat, :terakhir)'
         );
         foreach ($rows as $r) {
             $stmt->execute([
                 ':id' => $r['id'], ':email' => $r['email'], ':nama' => $r['nama'], ':role' => $r['role'],
+                ':nomor' => $r['nomor'] ?? null,                  // BARU
                 ':hash' => $r['password_hash'], ':aktif' => self::b((bool) $r['aktif']),
                 ':pwc' => (int) ($r['pw_changed'] ?? 0),
                 ':dibuat' => $r['dibuat'], ':terakhir' => $r['terakhir_masuk'] ?? null,
