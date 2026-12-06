@@ -36,6 +36,7 @@
       '[data-toggle-sidebar], #sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]'
     ).forEach(function (b) {
       if (b.dataset.sbBound) return;
+      if (b.hasAttribute('onclick') || b.hasAttribute('data-inline-click')) return;
       b.dataset.sbBound = '1';
       b.addEventListener('click', window.toggleSb);
     });
