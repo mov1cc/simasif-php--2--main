@@ -8,7 +8,7 @@ final class DashboardOwner
     public const HARI_DEFAULT = 12;
     public const HARI_MAKS = 90;
     public const MAKS_RANK = 3;
-    public const MAKS_AKTIVITAS = 5;
+    public const MAKS_AKTIVITAS = 3;
 
     public static function data(array $db, array $user, int $hari): array
     {

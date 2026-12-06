@@ -71,17 +71,17 @@ function renderDonut() {
   $('legend').innerHTML = list.map((s, i) => `<span class="inline-flex items-center gap-2"><span class="w-7 h-2.5 rounded-full" style="background:${COLORS[i % COLORS.length]}"></span>${esc(s.nama)}</span>`).join('');
 }
 function renderRank() {
-  $('cRank').innerHTML = `<div class="bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
+  $('cRank').innerHTML = `<div class="h-full flex flex-col bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
     <div class="bg-[#3478FF] text-white px-5 py-2.5 text-sm font-semibold">Peringkat Layanan</div>
-    <div class="p-3 flex flex-col gap-2.5">${D.peringkat.length ? D.peringkat.map((s, i) => `
+    <div class="flex-1 p-3 flex flex-col gap-2.5">${D.peringkat.length ? D.peringkat.map((s, i) => `
       <div class="border border-gray-200 rounded-lg px-5 py-3 grid grid-cols-[2.5rem_1fr_auto_auto] sm:grid-cols-[3rem_1fr_11rem_8rem] items-center gap-3 text-sm sm:text-base font-semibold">
         <span>#${i + 1}</span><span class="truncate">${esc(s.nama)}</span><span class="hidden sm:block">${s.n} Pemesanan</span><span class="text-right">${rp(s.total)}</span></div>`).join('')
       : '<div class="text-xs text-gray-500 text-center py-6">Belum ada data.</div>'}</div></div>`;
 }
 function renderAktivitas() {
-  $('cAktivitas').innerHTML = `<div class="bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
+  $('cAktivitas').innerHTML = `<div class="h-full flex flex-col bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
     <div class="bg-[#3478FF] text-white px-4 py-2.5 text-sm font-semibold">Aktivitas Operasional Terbaru</div>
-    <div class="p-3 flex flex-col gap-2">${D.aktivitas.length ? D.aktivitas.map(a => { const w = new Date(a.waktu); return `
+    <div class="flex-1 p-3 flex flex-col gap-2">${D.aktivitas.length ? D.aktivitas.map(a => { const w = new Date(a.waktu); return `
       <div class="border border-gray-200 rounded-lg px-3 py-2"><div class="flex items-center justify-between gap-3 text-sm font-semibold"><span>${esc(a.kode)}</span><span class="text-right">${esc(a.status)}</span></div>
         <div class="text-[11px] text-gray-500 mt-0.5">${esc(a.oleh)} · ${fmtD(w)} ${fmtT(w)}</div></div>`; }).join('')
       : '<div class="text-xs text-gray-500 text-center py-6">Belum ada aktivitas.</div>'}</div></div>`;
