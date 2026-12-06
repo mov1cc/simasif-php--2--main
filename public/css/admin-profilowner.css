@@ -1,0 +1,11 @@
+body{font-family:'Inter',system-ui,sans-serif}
+#sidebar{background:linear-gradient(165deg,#0038D8 0%,#4A86FF 100%);transition:transform .25s}
+#main{transition:margin .25s}
+.sb-hidden #sidebar{transform:translateX(-100%)}
+#topbar{display:none;background:linear-gradient(90deg,#0038D8 0%,#4A86FF 100%)}
+.sb-hidden #topbar{display:flex}
+.sb-hidden #main{padding-top:5.5rem}
+.ico-panel{width:1.375rem;height:1.375rem;display:block}
+.ico-panel .box{fill:#fff}
+.ico-panel .pn{fill:var(--pn)}
+@media(min-width:1024px){#main{margin-left:18rem}.sb-hidden #main{margin-left:0}}
