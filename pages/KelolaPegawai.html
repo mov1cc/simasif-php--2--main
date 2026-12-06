@@ -74,42 +74,6 @@
   </section>
 </main>
 
-<!-- MODAL TAMBAH / EDIT -->
-<div id="formModal" class="hidden fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden max-h-full overflow-y-auto">
-    <div class="bg-[#FFE600] px-5 py-3 text-lg font-bold" id="formTitle">Tambah Pegawai</div>
-    <div class="p-5 flex flex-col gap-4">
-      <div>
-        <label for="fNama" class="text-xs font-semibold">Nama Pegawai</label>
-        <input id="fNama" data-validate-field="nama" type="text" maxlength="100" autocomplete="off" placeholder="Masukkan nama pegawai" class="mt-1 w-full bg-[#EEEEEE] border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none placeholder:text-gray-400">
-        <p id="eNama" class="hidden text-xs text-red-600 mt-1"></p>
-      </div>
-      <div>
-        <label for="fEmail" class="text-xs font-semibold">Email</label>
-        <input id="fEmail" data-validate-field="email" type="email" maxlength="254" autocomplete="off" placeholder="nama@flamboyan.com" class="mt-1 w-full bg-[#EEEEEE] border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none placeholder:text-gray-400">
-        <p id="eEmail" class="hidden text-xs text-red-600 mt-1"></p>
-      </div>
-      <div>
-        <label for="fNomor" class="text-xs font-semibold">No Telepon</label>
-        <input id="fNomor" data-validate-field="nomor" type="tel" inputmode="tel" maxlength="16" autocomplete="off" placeholder="Masukkan nomor telepon" class="mt-1 w-full bg-[#EEEEEE] border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none placeholder:text-gray-400">
-        <p id="eNomor" class="hidden text-xs text-red-600 mt-1"></p>
-      </div>
-      <div>
-        <label for="fSandi" class="text-xs font-semibold">Kata Sandi <span id="sandiHint" class="font-normal text-gray-500"></span></label>
-        <div class="relative">
-          <input id="fSandi" data-validate-field="sandi" type="password" maxlength="72" autocomplete="new-password" placeholder="Minimal 8 karakter, huruf dan angka" class="mt-1 w-full bg-[#EEEEEE] border border-gray-300 rounded-lg pl-3 pr-11 py-2 text-sm focus:outline-none placeholder:text-gray-400">
-          <button type="button" data-action="toggle-password" title="Tampilkan / sembunyikan kata sandi" class="absolute right-3 top-1/2 -translate-y-1/2 mt-0.5 text-gray-600 hover:text-black"><i id="eyeIco" class="fa-regular fa-eye"></i></button>
-        </div>
-        <p id="eSandi" class="hidden text-xs text-red-600 mt-1"></p>
-      </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button type="button" data-action="cancel" class="bg-gray-200 text-xs font-bold px-4 py-2 rounded-md hover:bg-gray-300">Batal</button>
-        <button type="button" data-action="save" class="bg-[#FFE600] hover:bg-yellow-400 text-xs font-bold px-5 py-2 rounded-md shadow">Simpan</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-black text-white text-sm font-medium px-4 py-2 rounded-full shadow-lg z-[60]"></div>
 
 </body>

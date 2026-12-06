@@ -1,7 +1,7 @@
 /* ====== DATA CONTOH (ganti dengan GET /api/pegawai) ====== */
 const dt = (d, h, m) => new Date(2026, 11, d, h, m);
 
-let staff = [], editId = null;
+let staff = [];
 
 async function api(url, opt = {}) {
   const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt });
@@ -59,108 +59,30 @@ async function delStaff(id) {
   staff = staff.filter(x => x.id !== id); render(); toast('Akun pegawai dihapus.');
 }
 
-/* ====== VALIDASI ====== */
-function checkNama(v, full) {
-  if (!v) return 'Nama pegawai wajib diisi.';
-  if (!/^[\p{L}\s]+$/u.test(v)) return 'Nama hanya boleh berisi huruf dan spasi.';
-  if (full && v.length < 3) return 'Nama minimal 3 karakter.';
-  return '';
-}
-function checkEmail(v, full) {
-  if (!v) return 'Email wajib diisi.';
-  if (/\s/.test(v)) return 'Email tidak boleh mengandung spasi.';
-  if (full) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Format email tidak valid.';
-    if (staff.some(p => p.email.toLowerCase() === v.toLowerCase() && p.id !== editId)) return 'Email sudah digunakan akun lain.';
-  }
-  return '';
-}
-function checkNomor(v, full) {
-  if (!v) return 'Nomor telepon wajib diisi.';
-  if (!/^\+?\d*$/.test(v)) return 'Nomor hanya boleh berisi angka, tanpa huruf, spasi, atau simbol lain.';
-  if (full) {
-    if (!/^(\+62|08)/.test(v)) return 'Nomor harus diawali +62 atau 08.';
-    const d = v.replace('+', '').length;
-    if (d < 10 || d > 15) return 'Nomor harus 10-15 digit.';
-    if (staff.some(p => p.nomor === v && p.id !== editId)) return 'Nomor telepon sudah digunakan akun lain.';
-  }
-  return '';
-}
-function checkSandi(v, full) {
-  if (!v) return editId ? '' : 'Kata sandi wajib diisi.';
-  if (full) {
-    if (v.length < 8) return 'Kata sandi minimal 8 karakter.';
-    if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) return 'Kata sandi harus mengandung huruf dan angka.';
-  }
-  return '';
-}
-const FIELDS = { nama: ['fNama', 'eNama', checkNama], email: ['fEmail', 'eEmail', checkEmail], nomor: ['fNomor', 'eNomor', checkNomor], sandi: ['fSandi', 'eSandi', checkSandi] };
-const val = f => f === 'sandi' ? $('fSandi').value : $(FIELDS[f][0]).value.trim();
-function showErr(f, msg) {
-  const inp = $(FIELDS[f][0]), e = $(FIELDS[f][1]);
-  e.textContent = msg || ''; e.classList.toggle('hidden', !msg);
-  inp.style.borderColor = msg ? '#F87171' : ''; inp.style.background = msg ? '#FEF2F2' : '';
-  inp.setAttribute('aria-invalid', msg ? 'true' : 'false');
-}
-function liveCheck(f) { showErr(f, FIELDS[f][2](val(f), false)); }
-function blurCheck(f) { const v = val(f); if (v) showErr(f, FIELDS[f][2](v, true)); }
-
-/* ====== FORM ====== */
-function openForm(id) {
-  editId = id || null;
-  const p = id ? staff.find(x => x.id === id) : null;
-  $('formTitle').textContent = p ? 'Edit Pegawai' : 'Tambah Pegawai';
-  $('fNama').value = p ? p.nama : ''; $('fEmail').value = p ? p.email : ''; $('fNomor').value = p ? p.nomor : ''; $('fSandi').value = '';
-  $('sandiHint').textContent = p ? '(kosongkan jika tidak diubah)' : '';
-  $('fSandi').type = 'password'; $('eyeIco').className = 'fa-regular fa-eye';
-  Object.keys(FIELDS).forEach(f => showErr(f, ''));
-  $('formModal').classList.remove('hidden'); $('formModal').classList.add('flex');
-  setTimeout(() => $('fNama').focus(), 0);
-}
-function closeForm() { $('formModal').classList.add('hidden'); $('formModal').classList.remove('flex'); }
-function toggleSandi() { const i = $('fSandi'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('eyeIco').className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye'; }
-async function saveForm() {
-  const nama = $('fNama').value.trim().replace(/\s+/g, ' '), email = $('fEmail').value.trim(), nomor = $('fNomor').value.trim(), sandi = $('fSandi').value;
-  const errs = { nama: checkNama(nama, true), email: checkEmail(email, true), nomor: checkNomor(nomor, true), sandi: checkSandi(sandi, true) };
-  Object.keys(errs).forEach(f => showErr(f, errs[f]));
-  const first = Object.keys(errs).find(f => errs[f]);
-  if (first) return $(FIELDS[first][0]).focus();
-
-  const body = { nama, email, nomor: nomor || null };
-  if (sandi) body.password = sandi;
-  const btn = document.querySelector('[data-action="save"]'); btn.disabled = true;
-  try {
-    const url = editId ? '/api/pegawai/' + encodeURIComponent(editId) : '/api/pegawai';
-    const d = (await api(url, { method: editId ? 'PUT' : 'POST', body: JSON.stringify(body) })).data;
-    if (editId) { Object.assign(staff.find(p => p.id === editId), toStaff(d)); toast('Data pegawai diperbarui.'); }
-    else { staff.push(toStaff(d)); toast('Pegawai ditambahkan.'); }
-    closeForm(); render();
-  } catch (e) {
-    if (e.status === 422) {                       // validasi backend -> tampilkan di field
-      const er = e.data.errors || {};
-      showErr('nama', er.nama); showErr('email', er.email); showErr('nomor', er.nomor); showErr('sandi', er.password);
-    } else toast('Gagal menyimpan: ' + e.message);
-  } finally { btn.disabled = false; }
-}
-
 document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]').forEach(button => button.addEventListener('click', () => document.body.classList.toggle('sb-hidden')));
-document.querySelector('[data-action="add"]').addEventListener('click', () => openForm());
-document.querySelector('[data-action="toggle-password"]').addEventListener('click', toggleSandi);
-document.querySelector('[data-action="cancel"]').addEventListener('click', closeForm);
-document.querySelector('[data-action="save"]').addEventListener('click', saveForm);
-document.querySelectorAll('[data-validate-field]').forEach(input => {
-  const field = input.dataset.validateField;
-  input.addEventListener('input', () => liveCheck(field));
-  input.addEventListener('blur', () => blurCheck(field));
+
+document.querySelector('[data-action="add"]').addEventListener('click', () => {
+  location.href = 'TambahPegawai.html';
 });
+
 $('rows').addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
+
   const { action, staffId } = button.dataset;
-  if (action === 'edit') openForm(staffId);
-  if (action === 'set-active') setActive(staffId, button.dataset.active === 'true');
-  if (action === 'delete') delStaff(staffId);
+
+  if (action === 'edit') {
+    location.href = 'TambahPegawai.html?id=' + encodeURIComponent(staffId);
+  }
+
+  if (action === 'set-active') {
+    setActive(staffId, button.dataset.active === 'true');
+  }
+
+  if (action === 'delete') {
+    delStaff(staffId);
+  }
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') closeForm(); });
+
 document.body.classList.add('sb-hidden');
 load();
