@@ -59,8 +59,6 @@ async function delStaff(id) {
   staff = staff.filter(x => x.id !== id); render(); toast('Akun pegawai dihapus.');
 }
 
-document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]').forEach(button => button.addEventListener('click', () => document.body.classList.toggle('sb-hidden')));
-
 document.querySelector('[data-action="add"]').addEventListener('click', () => {
   location.href = 'TambahPegawai.html';
 });
@@ -83,6 +81,4 @@ $('rows').addEventListener('click', event => {
     delStaff(staffId);
   }
 });
-
-document.body.classList.add('sb-hidden');
 load();

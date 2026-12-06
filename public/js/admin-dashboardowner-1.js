@@ -88,9 +88,5 @@ function renderAktivitas() {
 }
 function renderAll() { renderGreeting(); renderStats(); renderBars(); renderDonut(); renderRank(); renderAktivitas(); }
 
-/* ====== SIDEBAR ====== */
-const toggleSb = () => document.body.classList.toggle('sb-hidden');
-document.body.classList.add('sb-hidden');
-
 load();
 window.addEventListener('focus', load);

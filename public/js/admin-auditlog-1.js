@@ -82,10 +82,6 @@ function renderPager(pages) {
 }
 function goPage(n) { page = n; window.scrollTo({ top: 0, behavior: 'smooth' }); load(); }
 
-/* ====== EVENT ====== */
-const toggleSb = () => document.body.classList.toggle('sb-hidden');
-document.body.classList.add('sb-hidden');
-document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]').forEach(b => b.addEventListener('click', toggleSb));
 document.querySelectorAll('#dari, #sampai, #modulF, #userF').forEach(i => i.addEventListener('change', applyFilter));
 $('rows').addEventListener('click', e => { const b = e.target.closest('[data-toggle-log]'); if (b) toggle(b.dataset.toggleLog); });
 $('pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) goPage(Number(b.dataset.page)); });

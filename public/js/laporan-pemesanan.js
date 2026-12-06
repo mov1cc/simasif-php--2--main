@@ -101,12 +101,10 @@ $('dari').value = ymd(new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getD
 $('sampai').value = ymd(TODAY);
 filt = { dari: parse($('dari').value), sampai: parse($('sampai').value), status: 'semua' };
 
-document.querySelectorAll('[data-toggle-sidebar]').forEach(b => b.addEventListener('click', () => document.body.classList.toggle('sb-hidden')));
 document.querySelector('[data-go="pendapatan"]').addEventListener('click', () => {
   if (!ROUTES.pendapatan) return toast('Halaman ini belum tersambung.');
   location.href = ROUTES.pendapatan;
 });
 document.querySelectorAll('#dari, #sampai, #statusF').forEach(i => i.addEventListener('change', applyFilter));
 document.querySelector('[data-print-report]').addEventListener('click', printReport);
-document.body.classList.add('sb-hidden');
 load();

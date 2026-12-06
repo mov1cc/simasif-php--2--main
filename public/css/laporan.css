@@ -19,6 +19,10 @@ body{font-family:'Inter',system-ui,sans-serif}
 .status-ready{background:#B388FF}
 .status-completed{background:#86F286}
 .print-only{display:none}
+html.sb-hidden #sidebar{transform:translateX(-100%)}
+html.sb-hidden #topbar{display:flex}
+html.sb-hidden #main{padding-top:5.5rem}
+@media(min-width:1024px){html.sb-hidden #main{margin-left:0}}
 @media(min-width:1024px){#main{margin-left:18rem}.sb-hidden #main{margin-left:0}}
 @media print{
   #sidebar,#topbar,.no-print{display:none!important}

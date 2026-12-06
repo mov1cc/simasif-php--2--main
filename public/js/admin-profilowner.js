@@ -133,7 +133,4 @@ async function loadProfil() {
   catch (e) { if (e.message !== 'Belum masuk.') toast('Gagal memuat profil: ' + e.message); }
 }
 
-/* ====== SIDEBAR ====== */
-const toggleSb = () => document.body.classList.toggle('sb-hidden');
-document.body.classList.add('sb-hidden');   // tampil dengan navbar atas seperti desain
 loadProfil();

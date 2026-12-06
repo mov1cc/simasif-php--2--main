@@ -113,9 +113,6 @@ async function submitForm() {
   }
 }
 
-/* ====== EVENT ====== */
-document.querySelectorAll('#sidebar [aria-label="Sembunyikan menu"], #topbar [aria-label="Tampilkan menu"]')
-  .forEach(b => b.addEventListener('click', () => document.body.classList.toggle('sb-hidden')));
 document.querySelectorAll('[data-validate-field]').forEach(input => {
   const field = input.dataset.validateField;
   input.addEventListener('input', () => liveCheck(field));
@@ -125,7 +122,6 @@ document.querySelectorAll('[data-validate-field]').forEach(input => {
 document.querySelector('[data-action="toggle-password"]').addEventListener('click', toggleSandi);
 $('sw').addEventListener('click', toggleAktif);
 $('btnSave').addEventListener('click', submitForm);
-document.body.classList.add('sb-hidden');
 
 /* ====== MODE EDIT: isi form dari GET /api/pegawai ====== */
 (async () => {
