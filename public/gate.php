@@ -14,7 +14,7 @@ if ($valid && in_array(strtolower($name), HALAMAN_PUBLIK, true)) {
 } else {
     $u = Guard::requireLogin();
     if (in_array(strtolower($name), ['dashboardowner.html', 'laporanpemesanan.html', 'laporanpendapatan.html',
-        'auditlog.html', 'kelolapegawai.html', 'tambahpegawai.html'], true) && $u['role'] !== 'owner') {
+    'auditlog.html', 'kelolapegawai.html', 'tambahpegawai.html', 'profilowner.html'], true) && $u['role'] !== 'owner') {
         header('Location: Dashboard.html'); exit;
     }
     $file = dirname(__DIR__) . '/pages/' . $name;
