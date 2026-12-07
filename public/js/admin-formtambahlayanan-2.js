@@ -375,15 +375,20 @@ function fillFromServer(d) {
     jadwal: d.kebutuhan_jadwal, publik: d.tampil_publik
   });
 }
+
 document.addEventListener('DOMContentLoaded', async () => {
-  if (editId) {
-    document.title = 'SIMASIF - Edit Layanan';
-    document.querySelector('button[onclick="submitForm()"]').textContent = 'Simpan Perubahan';
-    try {
-      const res = await fetch(`${API_URL}/${encodeURIComponent(editId)}`);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      fillFromServer((await res.json()).data);
-    } catch (err) { showSummary('Gagal memuat data layanan: ' + err.message); }
+  try {
+    if (editId) {
+      document.title = 'SIMASIF - Edit Layanan';
+      const btn = document.querySelector('[data-inline-click="h3"]');
+      if (btn) btn.textContent = 'Simpan Perubahan';
+      try {
+        const res = await fetch(`${API_URL}/${encodeURIComponent(editId)}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        fillFromServer((await res.json()).data);
+      } catch (err) { showSummary('Gagal memuat data layanan: ' + err.message); }
+    }
+  } finally {
+    render();   // selalu dirender, apa pun yang terjadi di atas
   }
-  render();
 });
