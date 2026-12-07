@@ -25,6 +25,7 @@ require_once dirname(__DIR__, 2) . '/src/LaporanPendapatan.php';
 require_once dirname(__DIR__, 2) . '/src/AuditLog.php';
 require_once dirname(__DIR__, 2) . '/src/PegawaiApi.php';
 require_once dirname(__DIR__, 2) . '/src/ProfilApi.php';
+require_once dirname(__DIR__, 2) . '/src/PasswordResetApi.php';
 
 const MAX_GALLERY = 8;
 const MAX_BYTES = 5 * 1048576;
@@ -335,7 +336,8 @@ $p = rtrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 $p = preg_replace('#^.*?/api(?=/)#', '/api', $p);   // toleran bila aplikasi ada di subfolder
 $r = [];
 
-$terbuka = ['/api/auth/login', '/api/auth/logout', '/api/auth/me'];
+$terbuka = ['/api/auth/login', '/api/auth/logout', '/api/auth/me',
+            '/api/auth/lupa-password', '/api/auth/cek-token', '/api/auth/buat-password'];
 if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Auth::user(Db::read()) === null) {
     header('Cache-Control: no-store');
     out(401, ['error' => 'Belum masuk. Silakan login.']);
@@ -747,6 +749,7 @@ PublikPembayaranApi::handle($m, $p);
 PublikStatusApi::handle($m, $p);
 FileFotoApi::handle($m, $p);
 TransaksiApi::handle($m, $p);
+PasswordResetApi::handle($m, $p);
 AuthApi::handle($m, $p);
 PegawaiApi::handle($m, $p);
 ProfilApi::handle($m, $p);   // <- baru

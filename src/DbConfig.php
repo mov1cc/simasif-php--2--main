@@ -55,4 +55,10 @@ final class DbConfig
         }
         return self::$fileEnv = $values;
     }
+
+        /** Akses publik ke env-var / .env untuk konfigurasi lain (mis. SMTP). */
+    public static function get(string $k, string $default = ''): string
+    {
+        return self::env($k, $default);
+    }
 }

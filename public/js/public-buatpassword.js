@@ -27,7 +27,7 @@
 
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var DEMO_FALLBACK = true;
+  var DEMO_FALLBACK = false;
   var HALAMAN_LOGIN = 'Login.html';
   var MIN = 8;
   var token = String(new URLSearchParams(location.search).get('token') || '').trim();
@@ -51,6 +51,12 @@
     } else {
       tampilError('Tautan tidak valid atau sudah tidak berlaku. Minta tautan baru kepada admin, atau <a href="' + HALAMAN_LOGIN + '" class="underline">kembali ke login</a>.');
     }
+  }
+
+if (token) {
+    fetch('/api/auth/cek-token?token=' + encodeURIComponent(token), { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { if (r.status === 410) location.replace('LupaPassword.html?kedaluwarsa=1'); })
+      .catch(function () {});
   }
 
   function setErr(id, el, pesan) {
@@ -119,17 +125,16 @@
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ token: token, password: pw.value })
     }).then(function (r) {
-      if (r.status === 400 || r.status === 401 || r.status === 404 || r.status === 410) throw new Error('kedaluwarsa');
-      if (!r.ok) throw new Error(r.status);
+      return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; });
+    }).then(function (x) {
       selesai();
-      sukses();
-    }).catch(function (err) {
+      if (x.r.ok) { sukses(); setTimeout(function () { location.href = HALAMAN_LOGIN; }, 4000); return; }
+      if (x.r.status === 410) { location.replace('LupaPassword.html?kedaluwarsa=1'); return; }
+      if (x.r.status === 422 && x.d.errors && x.d.errors.password) { setErr('e-pw', pw, x.d.errors.password); pw.focus(); return; }
+      $('e-bp').textContent = x.d.error || 'Password gagal disimpan. Coba lagi.';
+    }).catch(function () {
       selesai();
-      if (err.message === 'kedaluwarsa') {
-        tampilError('Tautan sudah tidak berlaku. Minta tautan baru kepada admin, atau <a href="' + HALAMAN_LOGIN + '" class="underline">kembali ke login</a>.');
-      } else {
-        $('e-bp').textContent = 'Password gagal disimpan. Periksa koneksi Anda lalu coba lagi.';
-      }
+      $('e-bp').textContent = 'Password gagal disimpan. Periksa koneksi Anda lalu coba lagi.';
     });
   });
 })();

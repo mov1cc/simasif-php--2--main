@@ -1,6 +1,6 @@
 /* Menampilkan nama & peran user yang sedang login pada sidebar dan topbar. */
 (function () {
-  const HALAMAN_PUBLIK = ['login.html', 'lupapassword.html'];
+  const HALAMAN_PUBLIK = ['login.html', 'lupapassword.html', 'buatpassword.html'];
   const halaman = location.pathname.split('/').pop().toLowerCase();
   if (HALAMAN_PUBLIK.includes(halaman)) return;
 

@@ -48,23 +48,34 @@
   email.addEventListener('blur', function () { if (email.value.trim()) cekEmail(); });
   email.addEventListener('input', function () { if (email.hasAttribute('aria-invalid')) cekEmail(); });
 
-  function kirim(setelah) {
+    function kirim(setelah) {
     btn.disabled = true;
     btn.textContent = 'Mengirim…';
     status.textContent = '';
-    /* GANTI bagian ini dengan request ke backend Anda, contoh:
-       fetch('/api/lupa-password', {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ email: email.value.trim() })
-       }).then(...)
-       Tampilkan pesan yang sama baik email terdaftar maupun tidak,
-       agar tidak membocorkan daftar akun. */
-    setTimeout(function () {
+    fetch('/api/auth/lupa-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ email: email.value.trim() })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; });
+    }).then(function (x) {
+      if (x.r.ok) return setelah();
+      if (x.r.status === 422 && x.d.errors && x.d.errors.email) { setError(x.d.errors.email); email.focus(); return; }
+      status.textContent = x.d.error || 'Gagal mengirim. Coba lagi.';
+      status.className = 'mt-3 text-[13px] text-center pesan-err';
+    }).catch(function () {
+      status.textContent = 'Tidak bisa terhubung ke server.';
+      status.className = 'mt-3 text-[13px] text-center pesan-err';
+    }).then(function () {
       btn.disabled = false;
       btn.textContent = 'Kirim Tautan';
-      setelah();
-    }, 800);
+    });
+  }
+
+  // dikembalikan dari BuatPassword.html bila tautan tidak sah
+  if (new URLSearchParams(location.search).get('kedaluwarsa') === '1') {
+    status.textContent = 'Tautan tidak valid atau sudah kedaluwarsa. Silakan ajukan tautan baru.';
+    status.className = 'mt-3 text-[13px] text-center pesan-err';
   }
 
   form.addEventListener('submit', function (e) {
