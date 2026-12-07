@@ -123,7 +123,13 @@
     function selesai() { btn.disabled = false; lb.textContent = 'Konfirmasi Pesanan'; }
     post('/api/publik/pemesanan').then(function (r) {
       selesai();
-      if (r.ok) { try { sessionStorage.removeItem('sf_draft'); } catch (e) {} return sukses(r.d.data.kode); }
+            if (r.ok) {
+        try {
+          sessionStorage.removeItem('sf_draft');
+          localStorage.removeItem('sf_draft_auto:' + draft.layanan_id);
+        } catch (e) {}
+        return sukses(r.d.data.kode);
+      }
       $('kf-err').textContent = pesanError(r.d) + (r.status === 422 ? ' Silakan pilih Edit Pesanan.' : '');
     }, function () {
       selesai(); $('kf-err').textContent = 'Pesanan gagal dikirim. Periksa koneksi Anda lalu coba lagi.';

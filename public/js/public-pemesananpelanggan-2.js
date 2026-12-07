@@ -151,13 +151,19 @@ function dariDetail() {
   }
 
     /* ---------- Pulihkan draft (dari tombol "Edit Pesanan") ---------- */
-  function ambilDraft() {
+    function ambilDraft() {
     if (demo) return null;
     try {
       var raw = JSON.parse(sessionStorage.getItem('sf_draft') || 'null');
       var d = raw && raw.draft;
-      return d && String(d.layanan_id) === String(layananId) ? d : null;
-    } catch (e) { return null; }
+      if (d && String(d.layanan_id) === String(layananId)) return d;
+    } catch (e) {}
+    try {
+      var a = JSON.parse(localStorage.getItem(DRAFT_KEY + ':' + layananId) || 'null');
+      if (a && a.draft && Date.now() - a.t < DRAFT_TTL) return a.draft;
+      if (a) hapusDraftAuto();
+    } catch (e) {}
+    return null;
   }
 
   function pulihkan(d) {
@@ -200,6 +206,40 @@ function dariDetail() {
       $('tgl').value = d.tanggal;
       $('jam').value = d.jam_mulai || '';
     }
+  }
+
+    /* ---------- Draft otomatis (localStorage) ---------- */
+  var DRAFT_KEY = 'sf_draft_auto';
+  var DRAFT_TTL = 7 * 24 * 3600 * 1000;   // 7 hari
+
+  function kumpulDraft() {
+    var latar = [];
+    (L.output_detail || []).forEach(function (o, i) {
+      if (o.tipe !== 'pilihan') return;
+      var r = form.querySelector('input[name="lt' + i + '"]:checked');
+      if (r) latar.push({ output: o.nama, pilihan: r.value });
+    });
+    var item = Object.keys(sel).map(function (k) {
+      var s = sel[k];
+      return { sumber: k.charAt(0) === 'h' ? 'harga' : 'addon', addon_id: OPS[k].aid || null, grup: s.grup, nama: s.nama, qty: s.qty };
+    });
+    return {
+      layanan_id: layananId, nama: $('nama').value, hp: $('hp').value, latar: latar, item: item,
+      tanggal: $('tgl').value, jam_mulai: $('jam').value,
+      jumlah_foto: L.jenis_harga === 'tunggal' && L.keterangan_harga === 'foto' ? fotoQty : null,
+      catatan: $('catatan').value
+    };
+  }
+  var tmrDraft = null;
+  function simpanDraft() {
+    if (demo || !L) return;
+    clearTimeout(tmrDraft);
+    tmrDraft = setTimeout(function () {
+      try { localStorage.setItem(DRAFT_KEY + ':' + layananId, JSON.stringify({ t: Date.now(), draft: kumpulDraft() })); } catch (e) {}
+    }, 300);
+  }
+  function hapusDraftAuto() {
+    try { localStorage.removeItem(DRAFT_KEY + ':' + layananId); } catch (e) {}
   }
 
   function init(l) {
@@ -529,5 +569,10 @@ function dariDetail() {
     try { sessionStorage.setItem('sf_draft', JSON.stringify({ draft: data })); }
     catch (e) { selesai(); $('e-kirim').textContent = 'Browser menolak menyimpan data pesanan.'; return; }
     location.href = 'KonfirmasiPemesanan.html';
+  });
+    form.addEventListener('input', simpanDraft);
+  form.addEventListener('change', simpanDraft);
+  form.addEventListener('click', function (e) {
+    if (e.target.closest('button[data-q],button[data-u],#foto-min,#foto-plus,#cal-grid button')) simpanDraft();
   });
 })();
