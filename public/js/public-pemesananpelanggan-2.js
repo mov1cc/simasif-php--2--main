@@ -46,6 +46,14 @@
   function hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
   function durTeks(m) { var j = Math.floor(m / 60), s = m % 60; return (j ? j + ' jam' : '') + (j && s ? ' ' : '') + (s ? s + ' menit' : ''); }
   function durasiMenit() { var d = L.durasi; if (!d || !d.nilai) return 30; return /^jam/i.test(d.satuan) ? d.nilai * 60 : d.nilai; }
+  /* true bila halaman ini dibuka dari DetailLayanan.html */
+function dariDetail() {
+  try {
+    if (!document.referrer) return false;
+    var u = new URL(document.referrer);
+    return u.origin === location.origin && /\/DetailLayanan\.html$/i.test(u.pathname);
+  } catch (e) { return false; }
+}
 
   /* ---------- Data contoh ---------- */
   var CETAK = [{ nama: '4 × 6', harga: 2500 }, { nama: '3 × 4 / 3 × 3 / 2 × 3', harga: 2000 }, { nama: '2R', harga: 4000 }, { nama: '3R', harga: 6000 }, { nama: '4R', harga: 8000 }, { nama: '5R', harga: 10000 }, { nama: '10R / Rs', harga: 20000 }, { nama: '12R / Rs', harga: 50000 }, { nama: '16Rs', harga: 130000 }];
@@ -145,7 +153,9 @@
   function init(l) {
     L = l; layananId = l.id || idQ || '';
     document.title = 'Pemesanan ' + l.nama + ' - Flamboyan Photo Studio';
-    $('pm-kembali').href = 'DetailLayanan.html?id=' + encodeURIComponent(layananId);
+    $('pm-kembali').href = dariDetail()
+  ? 'DetailLayanan.html?id=' + encodeURIComponent(layananId)
+  : 'HalamanPelanggan.html#layanan';
     $('pm-ln').textContent = l.nama;
     var pf = l.keterangan_harga === 'foto' && l.jenis_harga === 'tunggal';
     fotoQty = 1; $('foto-n').value = 1; $('pm-foto').hidden = !pf;
