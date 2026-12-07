@@ -150,6 +150,58 @@ function dariDetail() {
     }).join('');
   }
 
+    /* ---------- Pulihkan draft (dari tombol "Edit Pesanan") ---------- */
+  function ambilDraft() {
+    if (demo) return null;
+    try {
+      var raw = JSON.parse(sessionStorage.getItem('sf_draft') || 'null');
+      var d = raw && raw.draft;
+      return d && String(d.layanan_id) === String(layananId) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function pulihkan(d) {
+    $('nama').value = d.nama || '';
+    $('hp').value = d.hp || '';
+    $('catatan').value = d.catatan || '';
+
+    if (d.jumlah_foto && !$('pm-foto').hidden) setFoto(d.jumlah_foto);
+
+    /* pilihan output (mis. warna background) */
+    (d.latar || []).forEach(function (x) {
+      (L.output_detail || []).forEach(function (o, i) {
+        if (o.nama !== x.output) return;
+        var r = form.querySelectorAll('input[name="lt' + i + '"]');
+        Array.prototype.forEach.call(r, function (el) { if (el.value === x.pilihan) el.checked = true; });
+      });
+    });
+
+    /* item harga & add-on */
+    (d.item || []).forEach(function (it) {
+      var key = Object.keys(OPS).filter(function (k) {
+        var o = OPS[k];
+        if (o.nama !== it.nama) return false;
+        return it.sumber === 'harga'
+          ? k.charAt(0) === 'h' && o.grup === it.grup
+          : k.charAt(0) === 'a' && o.aid === it.addon_id;
+      })[0];
+      if (!key) return;
+      var o = OPS[key];
+      sel[key] = { grup: o.grup, nama: o.nama, harga: o.harga, ket: o.ket, qty: it.qty };
+      var cb = form.querySelector('input.cek[data-k="' + key + '"]');
+      if (cb) cb.checked = true;
+    });
+
+    /* jadwal */
+    if (perluJadwal && d.tanggal && d.tanggal >= ymd(today)) {
+      var p = d.tanggal.split('-');
+      pilihTgl = d.tanggal;
+      view = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+      $('tgl').value = d.tanggal;
+      $('jam').value = d.jam_mulai || '';
+    }
+  }
+
   function init(l) {
     L = l; layananId = l.id || idQ || '';
     document.title = 'Pemesanan ' + l.nama + ' - Flamboyan Photo Studio';
@@ -201,10 +253,12 @@ function dariDetail() {
 });
     if (ad.length) { $('pm-addon').innerHTML = grupHtml(ad, 'a'); $('pm-addon-wrap').hidden = false; }
 
-    perluJadwal = l.kebutuhan_jadwal !== false;   // data demo tanpa field ini dianggap butuh jadwal
+    perluJadwal = l.kebutuhan_jadwal !== false;
     $('pm-jadwal').hidden = !perluJadwal;
-    ringkas();
     pilihTgl = ymd(today);
+    var draft = ambilDraft();
+    if (draft) pulihkan(draft);
+    ringkas();
     if (perluJadwal) { opsiBulan(); muat(); }      // tidak perlu memanggil API jadwal bila disembunyikan
     status.hidden = true; form.hidden = false;
     $('tgl').min = ymd(today);
