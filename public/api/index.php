@@ -26,6 +26,7 @@ require_once dirname(__DIR__, 2) . '/src/AuditLog.php';
 require_once dirname(__DIR__, 2) . '/src/PegawaiApi.php';
 require_once dirname(__DIR__, 2) . '/src/ProfilApi.php';
 require_once dirname(__DIR__, 2) . '/src/PasswordResetApi.php';
+require_once dirname(__DIR__, 2) . '/src/PemesananKedaluwarsa.php';
 
 const MAX_GALLERY = 8;
 const MAX_BYTES = 5 * 1048576;
@@ -330,7 +331,8 @@ set_exception_handler(function (Throwable $t) {
     if ($code === 500 && !($t instanceof RuntimeException)) error_log((string) $t);
     out($code, ['error' => $code === 500 && !($t instanceof RuntimeException) ? 'Kesalahan server.' : $t->getMessage()]);
 });
-
+try { PemesananKedaluwarsa::hapus(); }
+catch (Throwable $t) { error_log('Sweep kedaluwarsa gagal: ' . $t->getMessage()); }
 $m = $_SERVER['REQUEST_METHOD'];
 $p = rtrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 $p = preg_replace('#^.*?/api(?=/)#', '/api', $p);   // toleran bila aplikasi ada di subfolder
