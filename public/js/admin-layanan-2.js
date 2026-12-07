@@ -1,6 +1,6 @@
 /* ====== KONFIGURASI ====== */
 // Isi rute sesuai proyekmu. Kosong = tampil pesan "belum tersambung".
-const ROUTES = { tambah: 'FormTambahLayanan.html', edit: 'FormTambahLayanan.html', addOn: 'FormAddon.html', gallery: 'Galeri.html', publik: '' };
+const ROUTES = { tambah: 'FormTambahLayanan.html', edit: 'FormTambahLayanan.html', addOn: 'FormAddon.html', gallery: 'Galeri.html', publik: 'HalamanPelanggan.html#layanan' };
 
 /* ====== DATA (GET /api/layanan) ====== */
 let services = [];
