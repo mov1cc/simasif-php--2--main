@@ -28,7 +28,7 @@
 (function () {
   var $ = function (i) { return document.getElementById(i); };
   var DEMO_FALLBACK = false;                       /* true: bila API tidak tersedia tampilkan contoh; false untuk produksi */
-  var HALAMAN_STATUS = 'StatusPemesanan.html';    /* sesuaikan dengan halaman Anda */
+  var HALAMAN_STATUS = 'CekPemesanan.html';    /* sesuaikan dengan halaman Anda */
   var REKENING = { bank: 'BCA', nomor: '1234567890', atas_nama: 'Studio Flamboyan', qr: '' };  /* cadangan bila API tidak mengirim data rekening */
   var MAKS = 5 * 1024 * 1024, TIPE = ['image/jpeg', 'image/png', 'image/webp'];
   var q = new URLSearchParams(location.search);
