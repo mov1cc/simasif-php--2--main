@@ -36,9 +36,9 @@ function closeModal(id) { $(id).classList.add('hidden'); $(id).classList.remove(
 function renderStats() {
   const sc = (icon, title, sub, l, r) => `
     <div class="bg-white rounded-xl border-2 border-[#FFE600] shadow-md overflow-hidden flex flex-col">
-      <div class="relative p-4 pt-9 flex-1"><i class="${icon} absolute top-3 right-4 text-xl"></i>
-        <div class="text-2xl font-bold leading-tight">${title}</div><div class="text-[13px]">${sub}</div></div>
-      <div class="bg-[#FFE600] px-4 py-2 flex justify-between gap-2 text-[11px] font-medium"><span>${l}</span><span class="text-right">${r}</span></div>
+      <div class="relative p-4 pt-10 flex-1"><i class="${icon} absolute top-3 right-4 text-2xl"></i>
+        <div class="text-3xl font-bold leading-tight">${title}</div><div class="text-sm mt-1">${sub}</div></div>
+      <div class="bg-[#FFE600] px-4 py-2 flex justify-between gap-2 text-xs font-medium"><span>${l}</span><span class="text-right">${r}</span></div>
     </div>`;
   const n = f => trx.filter(f).length;
   $('stats').innerHTML =
