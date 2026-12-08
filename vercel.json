@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "rm -rf frontend-dist && mkdir -p frontend-dist && cp public/*.html frontend-dist/ && cp -R public/css public/js public/images frontend-dist/",
+  "outputDirectory": "frontend-dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://simasif-php-2-main-0cd08.containers.snapdeploy.app/api/:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://simasif-php-2-main-0cd08.containers.snapdeploy.app/:path*"
+    }
+  ]
+}
