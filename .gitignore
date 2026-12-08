@@ -32,3 +32,5 @@ Thumbs.db
 /backup/
 *.dump
 *.backupfrontend-dist/
+.vercel
+.env*

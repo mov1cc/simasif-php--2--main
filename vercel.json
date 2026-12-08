@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "rm -rf frontend-dist && mkdir -p frontend-dist && cp public/*.html frontend-dist/ && cp -R public/css public/js public/images frontend-dist/",
+  "buildCommand": "rm -rf frontend-dist && mkdir -p frontend-dist && cp public/*.html frontend-dist/ && cp public/HalamanPelanggan.html frontend-dist/index.html && cp -R public/css public/js public/images frontend-dist/",
   "outputDirectory": "frontend-dist",
   "rewrites": [
     {
