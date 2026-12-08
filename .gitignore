@@ -24,3 +24,6 @@ Thumbs.db
 
 # PHP
 .phpunit.cache/
+
+# User uploaded files
+/data/bukti/
