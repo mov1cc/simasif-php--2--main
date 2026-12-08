@@ -19,7 +19,11 @@ async function load() {
     if (res.status === 401) return location.replace('Login.html');
     if (res.status === 403) return location.replace('Dashboard.html');
     if (!res.ok) throw new Error(d.error || 'HTTP ' + res.status);
-    D = d.data;
+    const j = JSON.stringify(d.data);
+if (j === load.last) return;
+
+load.last = j;
+D = d.data;
   } catch (e) { return toast('Gagal memuat dashboard: ' + e.message); }
   renderAll();
 }

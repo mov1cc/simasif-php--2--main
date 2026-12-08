@@ -20,14 +20,26 @@ function openDetail(id) { location.href = ROUTES.detail + '?id=' + encodeURIComp
 
 /* ====== DATA (GET /api/dashboard) ====== */
 let D = null;
+let lastJson = '';
 async function loadDashboard() {
   try {
     const res = await fetch('/api/dashboard', { cache: 'no-store' });
     const d = await res.json().catch(() => ({}));
-    if (res.status === 401) return;   // user.js yang mengarahkan ke Login
+
+    if (res.status === 401) return; // user.js yang mengarahkan ke Login
     if (!res.ok) throw new Error(d.error || 'HTTP ' + res.status);
+
+    const j = JSON.stringify(d.data);
+
+    // Data tidak berubah: hentikan proses tanpa render ulang
+    if (j === lastJson) return;
+
+    lastJson = j;
     D = d.data;
-  } catch (e) { return toast('Gagal memuat dashboard: ' + e.message); }
+  } catch (e) {
+    return toast('Gagal memuat dashboard: ' + e.message);
+  }
+
   renderAll();
 }
 

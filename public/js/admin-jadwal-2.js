@@ -205,7 +205,15 @@ function paint() {
   renderPanel();
 }
 async function refresh() { renderToolbar(); await loadMonth(); paint(); }
-window.addEventListener('focus', async () => { await loadMonth(true); paint(); });   // data terbaru saat kembali ke tab
+window.addEventListener('focus', async () => {
+  const before = JSON.stringify(byDay);
+
+  await loadMonth(true);
+
+  if (JSON.stringify(byDay) !== before) {
+    paint();
+  }
+});
 
 /* ====== LEBAR PANEL (bisa diseret) ====== */
 const PW_DEFAULT = 280, PW_MIN = 224, PW_MAX = 560, PW_KEY = 'simasif_jadwal_panel_w';
