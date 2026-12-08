@@ -62,23 +62,26 @@
 
 <!-- KONTEN -->
 <main id="main" class="min-h-screen p-5 sm:p-8">
-  <div class="max-w-4xl mx-auto">
-    <section class="bg-white rounded-2xl border border-gray-200 shadow-md px-6 py-8 sm:px-14 sm:py-12">
+  <h1 class="text-2xl sm:text-3xl font-bold">Tambah Pelanggan</h1>
+  <p class="text-sm sm:text-base text-gray-800 mt-1">Tambah Pelanggan Studio Flamboyan</p>
+
+  <div class="max-w-[600px] mx-auto mt-10 sm:mt-14">
+    <section class="bg-white rounded-2xl border border-gray-200 shadow-md px-6 pt-8 pb-16 sm:px-12 sm:pt-12 sm:pb-20">
       <div>
-        <label for="fNama" class="block text-lg sm:text-xl font-semibold">Nama Pelanggan</label>
-        <input id="fNama" type="text" maxlength="100" autocomplete="off" placeholder="Masukkan nama pelanggan" data-inline-input="h3" data-inline-blur="h4" data-inline-keydown="h5" class="mt-3 w-full h-12 bg-[#EEEEEE] border border-gray-300 rounded-lg px-4 text-base focus:outline-none placeholder:text-gray-400">
+        <label for="fNama" class="block text-base font-semibold">Nama</label>
+        <input id="fNama" type="text" maxlength="100" autocomplete="off" data-inline-input="h3" data-inline-blur="h4" data-inline-keydown="h5" class="mt-3 w-full h-11 bg-[#EEEEEE] border border-gray-300 rounded-lg px-4 text-base focus:outline-none">
         <p id="eNama" class="hidden text-sm text-red-600 mt-2"></p>
       </div>
       <div class="mt-6">
-        <label for="fNomor" class="block text-lg sm:text-xl font-semibold">Nomor Telepon/ WhatsApp</label>
-        <input id="fNomor" type="tel" inputmode="tel" maxlength="16" autocomplete="off" placeholder="Masukkan nomor telepon atau WhatsApp" data-inline-input="h6" data-inline-blur="h7" data-inline-keydown="h8" class="mt-3 w-full h-12 bg-[#EEEEEE] border border-gray-300 rounded-lg px-4 text-base focus:outline-none placeholder:text-gray-400">
+        <label for="fNomor" class="block text-base font-semibold">No Telepon</label>
+        <input id="fNomor" type="tel" inputmode="tel" maxlength="16" autocomplete="off" data-inline-input="h6" data-inline-blur="h7" data-inline-keydown="h8" class="mt-3 w-full h-11 bg-[#EEEEEE] border border-gray-300 rounded-lg px-4 text-base focus:outline-none">
         <p id="eNomor" class="hidden text-sm text-red-600 mt-2"></p>
       </div>
     </section>
 
-    <div class="mt-8 flex flex-col gap-3">
-      <button id="btnSave" type="button" data-inline-click="h9" class="w-full bg-[#FFE600] hover:bg-yellow-400 text-black text-xl font-semibold py-2.5 rounded-xl shadow-md border border-gray-200 disabled:opacity-60">Tambah Pelanggan</button>
-      <a href="Pelanggan.html" class="w-full bg-black hover:bg-gray-800 text-white text-xl font-semibold py-2.5 rounded-xl shadow-md text-center">Kembali</a>
+    <div class="mt-6 flex flex-col gap-4">
+      <button id="btnSave" type="button" data-inline-click="h9" class="w-full bg-[#FFE600] hover:bg-yellow-400 text-black text-xl font-medium h-10 rounded-lg shadow-md disabled:opacity-60">Simpan</button>
+      <a href="Pelanggan.html" class="w-full bg-black hover:bg-gray-800 text-white text-xl font-medium h-10 rounded-lg shadow-md flex items-center justify-center">Kembali</a>
     </div>
   </div>
 </main>

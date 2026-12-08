@@ -34,12 +34,16 @@ async function loadDashboard() {
 /* ====== TAMPILAN ====== */
 /* Tinggi area isi = batas maksimum baris (MAKS_VERIF = 5 baris), supaya kartu tetap
    setinggi kondisi penuh walaupun datanya kosong/sedikit. */
-const BODY_MIN = 'min-height:22.5rem';   // 5 baris x ~4.2rem + jarak/padding
+/* Area isi dikunci setinggi 4 baris penuh (maks. data = 4), tidak berubah walau data sedikit.
+   Tiap baris: 4.25rem, jarak antarbaris 0.5rem (gap-2), padding p-3 (0.75rem x 2).
+   4 x 4.25 + 3 x 0.5 + 1.5 = 20rem */
+const BODY_H = 'height:20rem';
+const ROW = 'h-[4.25rem]';
 const card = (title, link, body) => `<div class="h-full flex flex-col bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
   <div class="bg-[#3478FF] text-white px-4 py-2.5 flex items-center justify-between gap-3"><span class="text-sm font-semibold">${title}</span>${link ? `<a href="${link[1]}" class="text-xs font-semibold hover:underline">${link[0]}</a>` : ''}</div>
-  <div class="p-3 flex flex-col gap-2 flex-1" style="${BODY_MIN}">${body}</div></div>`;
+  <div class="p-3 flex flex-col gap-2 flex-shrink-0 overflow-hidden" style="${BODY_H}">${body}</div></div>`;
 const eye = id => `<button type="button" onclick="openDetail('${id}')" title="Lihat detail" class="bg-[#FFE600] hover:bg-yellow-400 shadow rounded-full w-14 h-7 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-eye"></i></button>`;
-const empty = t => `<div class="flex-1 flex items-center justify-center text-xs text-gray-500 text-center py-6 border border-dashed border-gray-300 rounded-lg">${t}</div>`;
+const empty = t => `<div class="h-full flex items-center justify-center text-xs text-gray-500 text-center py-6 border border-dashed border-gray-300 rounded-lg">${t}</div>`;
 
 function renderGreeting() {
   const h = NOW.getHours(), w = h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam';
@@ -85,25 +89,27 @@ function renderHeat() {
 function renderBaru() {
   $('cBaru').innerHTML = card('Pemesanan Terbaru', ['Lihat Pemesanan', 'Pemesanan.html'], D.terbaru.length ? D.terbaru.map(o => {
     const w = new Date(o.dibuat);
-    return `<div class="border border-gray-200 rounded-lg px-3 py-2 flex items-center gap-3">
+    return `<div class="${ROW} flex-shrink-0 border border-gray-200 rounded-lg px-3 py-2 flex items-center gap-3">
       <div class="min-w-0 flex-1"><div class="flex flex-wrap gap-x-4 text-sm font-semibold"><span>${esc(o.kode)}</span><span class="truncate">${esc(o.nama)}</span></div>
         <div class="text-[11px] text-gray-500 mt-0.5 truncate">${esc(o.layanan)} · ${fmtD(w)} · ${fmtT(w)} WIB</div></div>${eye(o.id)}</div>`;
   }).join('') : empty('Belum ada pemesanan.'));
 }
 function renderVerif() {
   const v = D.verifikasi;
-  $('cVerif').innerHTML = card('Verifikasi Transaksi', ['Lihat Transaksi', 'Transaksi.html'], v.items.length ? v.items.map(o => `
-    <div class="border border-gray-200 rounded-lg px-3 py-2.5 flex items-center gap-3">
+  $('cVerif').innerHTML = card(
+  'Verifikasi Transaksi' + (v.total > v.items.length ? ` <span class="font-normal text-[11px]">(+${v.total - v.items.length} lainnya)</span>` : ''),
+  ['Lihat Transaksi', 'Transaksi.html'],
+  v.items.length ? v.items.map(o => `
+    <div class="${ROW} flex-shrink-0 border border-gray-200 rounded-lg px-3 py-2 flex items-center gap-3">
       <span class="w-9 h-9 rounded-full flex items-center justify-center font-semibold flex-shrink-0" style="background:${AV[hue(o.id) % 3]}">${esc(o.nama.charAt(0).toUpperCase())}</span>
       <span class="text-sm font-semibold flex-1 min-w-0 truncate" title="${esc(o.nama)}">${esc(o.nama)}</span><span class="text-sm font-medium">${esc(o.metode)}</span>
       <a href="Transaksi.html" title="Periksa pembayaran" class="bg-[#FFE600] hover:bg-yellow-400 shadow rounded-full w-14 h-7 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-eye"></i></a></div>`).join('')
-    + (v.total > v.items.length ? `<div class="text-[11px] text-gray-500 text-center">+ ${v.total - v.items.length} lainnya</div>` : '')
-    : empty('Tidak ada pembayaran yang menunggu verifikasi.'));
+  : empty('Tidak ada pembayaran yang menunggu verifikasi.'));
 }
 function renderAktivitas() {
   $('cAktivitas').innerHTML = card('Aktivitas Terbaru', null, D.aktivitas.length ? D.aktivitas.map(a => {
     const w = new Date(a.waktu);
-    return `<div class="border border-gray-200 rounded-lg px-3 py-2">
+    return `<div class="${ROW} flex-shrink-0 border border-gray-200 rounded-lg px-3 py-2 flex flex-col justify-center">
       <div class="flex items-center justify-between gap-3 text-sm font-semibold"><span>${esc(a.kode)}</span><span class="text-right">${esc(a.status)}</span></div>
       <div class="text-[11px] text-gray-500 mt-0.5">${esc(a.oleh)} · ${fmtD(w)} ${fmtT(w)}</div></div>`;
   }).join('') : empty('Belum ada aktivitas.'));

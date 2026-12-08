@@ -9,7 +9,7 @@ final class Dashboard
     public const HARI_HEATMAP = 85;   // 17 kolom x 5 baris
     public const MAKS_JADWAL = 2;
     public const MAKS_TERBARU = 4;
-    public const MAKS_VERIF = 5;
+    public const MAKS_VERIF = 4;
     public const MAKS_AKTIVITAS = 4;
 
     public static function data(array $db, array $user): array

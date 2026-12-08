@@ -125,10 +125,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
 /* ===== MODE EDIT ===== */
 (async () => {
-  if (editId) {
+    if (editId) {
     document.title = 'SIMASIF - Edit Pelanggan';
+    document.querySelector('h1').textContent = 'Edit Pelanggan';   // <- tambahan
+    document.querySelector('main > p').textContent = 'Ubah data pelanggan Studio Flamboyan';   // <- tambahan
     $('btnSave').textContent = 'Simpan Perubahan';
-    $('btnSave').disabled = true;
 
     try {
       const res = await fetch('/api/pelanggan/' + encodeURIComponent(editId));
