@@ -27,3 +27,8 @@ Thumbs.db
 
 # User uploaded files
 /data/bukti/
+
+# Database backups
+/backup/
+*.dump
+*.backup
