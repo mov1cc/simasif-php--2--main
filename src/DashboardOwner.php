@@ -33,13 +33,21 @@ final class DashboardOwner
         if ($td >= $dari && $td <= $sampai) $dalam[] = $o;
         }
 
-        // pendapatan per hari dari view v_pendapatan_harian
-        $st = Db::pdo()->prepare('SELECT tgl::text AS tgl, total FROM v_pendapatan_harian
-                          WHERE tgl BETWEEN CAST(:a AS date) AND CAST(:b AS date)');
-        $st->execute([':a' => $dari, ':b' => $sampai]);
-        foreach ($st as $r) {
+        try {
+    $st = Db::pdo()->prepare('SELECT tgl::text AS tgl, total FROM v_pendapatan_harian
+                              WHERE tgl BETWEEN CAST(:a AS date) AND CAST(:b AS date)');
+    $st->execute([':a' => $dari, ':b' => $sampai]);
+    foreach ($st as $r) {
         if (isset($perHari[$r['tgl']])) { $perHari[$r['tgl']] += (int) $r['total']; $pendapatan += (int) $r['total']; }
-        }
+    }
+} catch (\Throwable $e) {            // view belum ada: hitung langsung dari data pemesanan
+    error_log('v_pendapatan_harian gagal: ' . $e->getMessage());
+    foreach ($db['pemesanan'] as $o) {
+        if (($o['bayar'] ?? '') !== 'Lunas') continue;
+        $k = $tgl((string) ($o['bayar_waktu'] ?: $o['dibuat']));
+        if (isset($perHari[$k])) { $perHari[$k] += (int) $o['total']; $pendapatan += (int) $o['total']; }
+    }
+}
 
         /* ---- statistik ---- */
         $pelanggan = []; $aktif = [];

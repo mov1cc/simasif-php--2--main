@@ -28,7 +28,7 @@ final class Dashboard
         $stats = [
             'total' => count($rows),
             'terjadwal_total' => $n(fn($o) => $o['status'] === 'Terjadwal'),
-            'terjadwal_hari_ini' => $n(fn($o) => $o['status'] === 'Terjadwal' && $tgl($o['jadwal']) === $today),
+            'terjadwal_hari_ini' => $n(fn($o) => $o['status'] === 'Terjadwal' && $tgl((string) ($o['jadwal'] ?? $o['dibuat'])) === $today),
             'baru_hari_ini' => $n(fn($o) => $tgl($o['dibuat']) === $today),
             'berjalan' => $n(fn($o) => in_array($o['status'], ['Sesi Foto', 'Proses Editing'], true)),
             'hasil_siap' => $n(fn($o) => $o['status'] === 'Hasil Siap'),
@@ -37,7 +37,7 @@ final class Dashboard
         /* ---- jadwal hari ini (layanan yang butuh jadwal, belum selesai, paling awal dulu) ---- */
         $jadwal = array_values(array_filter($rows, function ($o) use ($tgl, $today, $lay) {
             $l = $lay[$o['layanan_id']] ?? null;
-            return $o['status'] !== 'Selesai' && $tgl($o['jadwal']) === $today && (!$l || $l['kebutuhan_jadwal']);
+            return $o['status'] !== 'Selesai' && $tgl((string) ($o['jadwal'] ?? $o['dibuat'])) === $today && (!$l || $l['kebutuhan_jadwal']);
         }));
         usort($jadwal, fn($a, $b) => strtotime($a['jadwal']) <=> strtotime($b['jadwal']));
         $jadwal = array_map(fn($o) => array_intersect_key($o, array_flip(['id', 'kode', 'nama', 'layanan', 'jadwal', 'status'])),

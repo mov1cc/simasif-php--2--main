@@ -9,7 +9,11 @@ const fmtT = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
 const rpSp = n => 'Rp ' + Number(n).toLocaleString('id-ID');
 const COLORS = ['#3B3BFF', '#000000', '#7FA8FF', '#FFE600', '#9CA3AF'];
-function toast(msg) { console.error(msg); }
+function toast(msg) {
+  console.error(msg);
+  const s = document.getElementById('stats');
+  if (s && !D) s.innerHTML = `<p class="md:col-span-2 xl:col-span-4 text-sm text-red-600">${esc(msg)}</p>`;
+}
 
 let D = null;
 async function load() {
@@ -90,7 +94,10 @@ function renderAktivitas() {
         <div class="text-[11px] text-gray-500 mt-0.5">${esc(a.oleh)} · ${fmtD(w)} ${fmtT(w)}</div></div>`; }).join('')
       : '<div class="text-xs text-gray-500 text-center py-6">Belum ada aktivitas.</div>'}</div></div>`;
 }
-function renderAll() { renderGreeting(); renderStats(); renderBars(); renderDonut(); renderRank(); renderAktivitas(); }
+function renderAll() {
+  [renderGreeting, renderStats, renderBars, renderDonut, renderRank, renderAktivitas]
+    .forEach(fn => { try { fn(); } catch (e) { console.error(fn.name, e); } });
+}
 
 load();
 window.addEventListener('focus', load);

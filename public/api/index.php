@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+ini_set('display_errors', '0');   // error tetap masuk log, tidak mengotori respons JSON
 /**
  * SIMASIF API - PHP native (tanpa framework). Front controller untuk semua /api/*.
  * Endpoint: /api/layanan[/{id}[/gallery[/{gid}|/order|/{gid}/image]]], /api/add-on[/{id}|/order]

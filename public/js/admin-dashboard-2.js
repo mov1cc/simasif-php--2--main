@@ -24,22 +24,20 @@ let lastJson = '';
 async function loadDashboard() {
   try {
     const res = await fetch('/api/dashboard', { cache: 'no-store' });
-    const d = await res.json().catch(() => ({}));
+    const d = await res.json().catch(() => null);
 
     if (res.status === 401) return; // user.js yang mengarahkan ke Login
-    if (!res.ok) throw new Error(d.error || 'HTTP ' + res.status);
+    if (!res.ok || !d || !d.data)
+      throw new Error((d && d.error) || 'Respons server tidak valid (HTTP ' + res.status + ')');
 
     const j = JSON.stringify(d.data);
-
-    // Data tidak berubah: hentikan proses tanpa render ulang
     if (j === lastJson) return;
-
     lastJson = j;
     D = d.data;
   } catch (e) {
+    if (!D) $('stats').innerHTML = `<p class="md:col-span-3 text-sm text-red-600">Gagal memuat dashboard: ${esc(e.message)}</p>`;
     return toast('Gagal memuat dashboard: ' + e.message);
   }
-
   renderAll();
 }
 
@@ -126,7 +124,10 @@ function renderAktivitas() {
       <div class="text-[11px] text-gray-500 mt-0.5">${esc(a.oleh)} · ${fmtD(w)} ${fmtT(w)}</div></div>`;
   }).join('') : empty('Belum ada aktivitas.'));
 }
-function renderAll() { renderGreeting(); renderStats(); renderJadwal(); renderHeat(); renderBaru(); renderVerif(); renderAktivitas(); }
+function renderAll() {
+  [renderGreeting, renderStats, renderJadwal, renderHeat, renderBaru, renderVerif, renderAktivitas]
+    .forEach(fn => { try { fn(); } catch (e) { console.error(fn.name, e); } });
+}
 
 /* ====== SIDEBAR ====== */
 
