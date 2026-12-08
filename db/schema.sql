@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS pelanggan (
 CREATE TABLE IF NOT EXISTS users (
     id              TEXT PRIMARY KEY,
     email           TEXT NOT NULL UNIQUE,
+    nomor           TEXT,
     nama            TEXT NOT NULL,
     role            TEXT NOT NULL CHECK (role IN ('owner','pegawai')),
     password_hash   TEXT NOT NULL,
@@ -140,6 +141,29 @@ CREATE TABLE IF NOT EXISTS auth_limit (
     lock  BIGINT NOT NULL DEFAULT 0
 );
 
+-- Audit log: append-only, TIDAK ikut snapshot Db::read()/write()
+CREATE TABLE IF NOT EXISTS audit_log (
+    id         BIGSERIAL PRIMARY KEY,
+    waktu      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    user_id    TEXT,
+    user_nama  TEXT NOT NULL DEFAULT '-',
+    role       TEXT NOT NULL DEFAULT '-',
+    modul      TEXT NOT NULL,
+    aktivitas  TEXT NOT NULL,
+    detail     JSONB,
+    ip         TEXT NOT NULL DEFAULT '-'
+);
+
+CREATE TABLE IF NOT EXISTS password_reset (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    token_hash  TEXT NOT NULL UNIQUE,
+    dibuat      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL,
+    used_at     TIMESTAMPTZ,
+    ip          TEXT NOT NULL DEFAULT '-'
+);
+
 -- ===== Indeks untuk pola akses yang ada di endpoint =====
 CREATE INDEX IF NOT EXISTS idx_addon_layanan       ON addon (layanan_id);
 CREATE INDEX IF NOT EXISTS idx_addon_layanan_order ON addon (layanan_id, urutan);
@@ -156,3 +180,10 @@ CREATE INDEX IF NOT EXISTS idx_pemesanan_dibuat    ON pemesanan (dibuat);
 
 CREATE INDEX IF NOT EXISTS idx_file_foto_pemesanan ON file_foto (pemesanan_id);
 CREATE INDEX IF NOT EXISTS idx_file_foto_order     ON file_foto (pemesanan_id, jenis, urutan);
+
+CREATE INDEX IF NOT EXISTS idx_audit_waktu ON audit_log (waktu DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_modul ON audit_log (modul, waktu DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_user  ON audit_log (user_nama, waktu DESC);
+
+CREATE INDEX IF NOT EXISTS idx_pr_user ON password_reset (user_id);
+CREATE INDEX IF NOT EXISTS idx_pr_exp  ON password_reset (expires_at);

@@ -15,11 +15,12 @@ require_once __DIR__ . '/DbConfig.php';
  *     transaksi di-ROLLBACK sehingga DB tidak berubah.
  *   - Pembacaan biasa (Db::read()) tidak menahan transaksi.
  *
- * Strategi penulisan (replace-all):
- *   Demi kesetiaan dengan model lama (selalu menulis ulang seluruh
- *   berkas), Db::write() menyinkronkan ulang isi seluruh tabel.
- *   Urutan insert mengikuti dependensi FK. Cocok untuk volume data
- *   kecil-menengah; bila nanti dibutuhkan, sisipkan diffing di sini.
+ * Strategi penulisan (snapshot diff):
+ *   Db::write() menggunakan advisory transaction lock sebelum
+ *   membaca snapshot agar penulis tidak saling menimpa perubahan.
+ *   Setelah callback, hanya baris yang berubah, ditambahkan,
+ *   atau dihapus yang disinkronkan ke PostgreSQL.
+ *   replaceAll() tetap tersedia untuk penggantian seluruh data.
  */
 final class Db
 {
@@ -58,6 +59,35 @@ final class Db
         }
         return self::$pdo;
     }
+public static function transaction(callable $fn): mixed
+{
+    $pdo = self::pdo();
+
+    if ($pdo->inTransaction()) {
+        throw new \LogicException(
+            'Transaksi database sudah berjalan.'
+        );
+    }
+
+    $pdo->beginTransaction();
+
+    try {
+        $result = $fn($pdo);
+        $pdo->commit();
+
+        self::$cache = null;
+
+        return $result;
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        self::$cache = null;
+
+        throw $e;
+    }
+}
 
     /** Reset koneksi (untuk testing atau rotasi credential). */
     public static function resetConnection(): void
@@ -183,6 +213,76 @@ final class Db
         return $db;
     }
 
+    /** Urutan induk -> anak (untuk insert); kebalikannya untuk delete. */
+private const ORDER = [
+    'layanan',
+    'addon',
+    'gallery',
+    'pelanggan',
+    'users',
+    'pemesanan',
+    'file_foto',
+    'auth_limit',
+];
+
+private const COLS = [
+    'layanan' => [
+        'aktif', 'sesi', 'dibuat', 'nama', 'jenis_harga',
+        'harga_tunggal', 'harga_pilihan', 'keterangan_harga',
+        'durasi', 'estimasi_hasil', 'maks_orang', 'deskripsi',
+        'output', 'kebutuhan_jadwal', 'tampil_publik',
+    ],
+    'addon' => [
+        'layanan_id', 'aktif', 'urutan', 'nama', 'jenis_harga',
+        'harga_tunggal', 'keterangan_harga', 'pilihan_harga',
+        'deskripsi', 'durasi',
+    ],
+    'gallery' => [
+        'layanan_id', 'url', 'caption', 'cover', 'urutan',
+    ],
+    'pelanggan' => [
+        'pemesanan', 'berjalan', 'terdaftar', 'nama', 'nomor',
+    ],
+    'users' => [
+        'email', 'nama', 'role', 'nomor', 'password_hash',
+        'aktif', 'pw_changed', 'dibuat', 'terakhir_masuk',
+    ],
+    'pemesanan' => [
+        'kode', 'status', 'bayar', 'dibuat', 'pelanggan_id',
+        'nama', 'nomor', 'layanan_id', 'layanan', 'jadwal',
+        'durasi_menit', 'pegawai', 'catatan_khusus', 'output',
+        'output_pilihan', 'pilihan_harga', 'harga_layanan',
+        'jumlah_foto', 'addons', 'total', 'metode', 'bukti_file',
+        'bukti_waktu', 'bayar_referensi', 'bayar_alasan',
+        'bayar_waktu', 'bayar_pegawai', 'history',
+    ],
+    'file_foto' => [
+        'pemesanan_id', 'jenis', 'file', 'caption', 'ket',
+        'urutan', 'dibuat', 'pegawai', 'nama_asli', 'ukuran',
+    ],
+    'auth_limit' => ['n', 't', 'lock'],
+];
+
+private static function upsert(string $table): string
+{
+    $pk = $table === 'auth_limit' ? 'key' : 'id';
+
+    $set = implode(', ', array_map(
+        fn($c) => "$c = EXCLUDED.$c",
+        self::COLS[$table]
+    ));
+
+    return " ON CONFLICT ($pk) DO UPDATE SET $set";
+}
+
+/** Mengubah data menjadi indeks berdasarkan primary key. */
+private static function index(string $table, array $rows): array
+{
+    return $table === 'auth_limit'
+        ? $rows
+        : array_column($rows, null, 'id');
+}
+
     /* =========================================================
      * Tulis
      * ========================================================= */
@@ -195,28 +295,40 @@ final class Db
      * @return array{0:int,1:array}
      */
     public static function write(callable $fn): array
-    {
+{
+    self::$cache = null;
+    $pdo = self::pdo();
+    $pdo->beginTransaction();
+
+    try {
+        // Serialisasi semua penulis sebelum membaca snapshot.
+        $pdo->query('SELECT pg_advisory_xact_lock(7283001)');
+
         self::$cache = null;
-        $pdo = self::pdo();
-        $pdo->beginTransaction();
-        try {
-            $db = self::read(); // di dalam transaksi, snapshot konsisten
-            [$code, $body] = $fn($db);
-            if ($code < 400) {
-                self::truncateAll($pdo);
-                self::insertAll($pdo, $db);
-                $pdo->commit();
-            } else {
-                $pdo->rollBack();
-            }
-            return [$code, $body];
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $e;
-        } finally {
-            self::$cache = null;
+
+        $before = self::read();
+        $db = $before;
+
+        [$code, $body] = $fn($db);
+
+        if ($code < 400) {
+            self::syncDiff($pdo, $before, $db);
+            $pdo->commit();
+        } else {
+            $pdo->rollBack();
         }
+
+        return [$code, $body];
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        throw $e;
+    } finally {
+        self::$cache = null;
     }
+}
 
     /**
      * Ganti seluruh isi DB dengan array yang diberikan (dipakai migrasi).
@@ -225,21 +337,29 @@ final class Db
      * @param array<string,mixed> $db
      */
     public static function replaceAll(array $db): void
-    {
-        self::$cache = null;
-        $pdo = self::pdo();
-        $pdo->beginTransaction();
-        try {
-            self::truncateAll($pdo);
-            self::insertAll($pdo, $db + self::EMPTY);
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $e;
-        } finally {
-            self::$cache = null;
+{
+    self::$cache = null;
+    $pdo = self::pdo();
+    $pdo->beginTransaction();
+
+    try {
+        // Gunakan lock yang sama dengan write().
+        $pdo->query('SELECT pg_advisory_xact_lock(7283001)');
+
+        self::truncateAll($pdo);
+        self::insertAll($pdo, $db + self::EMPTY);
+
+        $pdo->commit();
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
         }
+
+        throw $e;
+    } finally {
+        self::$cache = null;
     }
+}
 
     /* =========================================================
      * Internal: truncate + insert
@@ -273,6 +393,7 @@ final class Db
                 keterangan_harga, durasi, estimasi_hasil, maks_orang, deskripsi, output, kebutuhan_jadwal, tampil_publik)
              VALUES (:id, :aktif, :sesi, :dibuat, :nama, :jh, :ht, :hp::jsonb, :kh, :dur::jsonb,
                 :eh::jsonb, :mo, :desk, :out::jsonb, :kj, :tp)'
+                . self::upsert('layanan')
         );
         foreach ($rows as $r) {
             $params = [
@@ -308,6 +429,7 @@ $stmt->execute($params);
             'INSERT INTO addon (id, layanan_id, aktif, urutan, nama, jenis_harga, harga_tunggal,
                 keterangan_harga, pilihan_harga, deskripsi, durasi)
              VALUES (:id, :lid, :aktif, :urutan, :nama, :jh, :ht, :kh, :ph::jsonb, :desk, :dur::jsonb)'
+	. self::upsert('addon')
         );
         foreach ($rows as $r) {
             $stmt->execute([
@@ -329,6 +451,7 @@ $stmt->execute($params);
         $stmt = $pdo->prepare(
             'INSERT INTO gallery (id, layanan_id, url, caption, cover, urutan)
              VALUES (:id, :lid, :url, :cap, :cover, :urutan)'
+             . self::upsert('gallery')
         );
         foreach ($rows as $r) {
             $stmt->execute([
@@ -346,6 +469,7 @@ $stmt->execute($params);
         $stmt = $pdo->prepare(
             'INSERT INTO pelanggan (id, pemesanan, berjalan, terdaftar, nama, nomor)
              VALUES (:id, :p, :b, :t, :nama, :nomor)'
+             . self::upsert('pelanggan')
         );
         foreach ($rows as $r) {
             $stmt->execute([
@@ -362,6 +486,7 @@ $stmt->execute($params);
         $stmt = $pdo->prepare(
             'INSERT INTO users (id, email, nama, role, nomor, password_hash, aktif, pw_changed, dibuat, terakhir_masuk)
             VALUES (:id, :email, :nama, :role, :nomor, :hash, :aktif, :pwc, :dibuat, :terakhir)'
+        . self::upsert('users')
         );
         foreach ($rows as $r) {
             $stmt->execute([
@@ -387,6 +512,7 @@ $stmt->execute($params);
                 :lid, :layanan, :jadwal, :durasi, :pegawai, :catatan,
                 :out::jsonb, :out_pil::jsonb, :ph, :hl, :jf, :addons::jsonb, :total,
                 :metode, :bukti, :bwaktu, :bref, :balasan, :bwt, :bpeg, :history::jsonb)'
+                . self::upsert('pemesanan')
         );
         foreach ($rows as $r) {
             $stmt->execute([
@@ -420,6 +546,7 @@ $stmt->execute($params);
         $stmt = $pdo->prepare(
             'INSERT INTO file_foto (id, pemesanan_id, jenis, file, caption, ket, urutan, dibuat, pegawai, nama_asli, ukuran)
              VALUES (:id, :pid, :jenis, :file, :cap, :ket, :urutan, :dibuat, :pegawai, :nama_asli, :ukuran)'
+            . self::upsert('file_foto')
         );
         foreach ($rows as $r) {
             $stmt->execute([
@@ -435,7 +562,7 @@ $stmt->execute($params);
     private static function insertAuthLimit(\PDO $pdo, array $rows): void
     {
         if (!$rows) return;
-        $stmt = $pdo->prepare('INSERT INTO auth_limit (key, n, t, lock) VALUES (:k, :n, :t, :l)');
+        $stmt = $pdo->prepare('INSERT INTO auth_limit (key, n, t, lock) VALUES (:k, :n, :t, :l)' . self::upsert('auth_limit'));
         foreach ($rows as $k => $r) {
             $stmt->execute([':k' => $k, ':n' => (int) $r['n'], ':t' => (int) $r['t'], ':l' => (int) $r['lock']]);
         }
@@ -472,4 +599,61 @@ $stmt->execute($params);
     {
         return $v ? 'true' : 'false';
     }
+
+    private static function syncDiff(PDO $pdo, array $before, array $after): void
+{
+    $after += self::EMPTY;
+
+    // Hapus data dari tabel anak terlebih dahulu.
+    foreach (array_reverse(self::ORDER) as $t) {
+        $gone = array_diff_key(
+            self::index($t, $before[$t] ?? []),
+            self::index($t, $after[$t] ?? [])
+        );
+
+        if (!$gone) {
+            continue;
+        }
+
+        $pk = $t === 'auth_limit' ? 'key' : 'id';
+        $st = $pdo->prepare("DELETE FROM $t WHERE $pk = :k");
+
+        foreach (array_keys($gone) as $k) {
+            $st->execute([':k' => (string) $k]);
+        }
+    }
+
+    $map = [
+        'layanan'   => 'insertLayanan',
+        'addon'     => 'insertAddon',
+        'gallery'   => 'insertGallery',
+        'pelanggan' => 'insertPelanggan',
+        'users'     => 'insertUsers',
+        'pemesanan' => 'insertPemesanan',
+        'file_foto' => 'insertFileFoto',
+        'auth_limit'=> 'insertAuthLimit',
+    ];
+
+    // Tambahkan atau perbarui data yang berubah.
+    foreach (self::ORDER as $t) {
+        $old = self::index($t, $before[$t] ?? []);
+        $changed = [];
+
+        foreach (self::index($t, $after[$t] ?? []) as $k => $row) {
+            if (
+                !isset($old[$k]) ||
+                $old[$k] != $row
+            ) {
+                $changed[$k] = $row;
+            }
+        }
+
+        if ($changed) {
+            self::{$map[$t]}(
+                $pdo,
+                $t === 'auth_limit' ? $changed : array_values($changed)
+            );
+        }
+    }
+}
 }
