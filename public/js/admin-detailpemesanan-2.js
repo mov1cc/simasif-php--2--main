@@ -141,10 +141,25 @@ async function advance() {
     order = toOrder(d.data); render(); toast(`Status diubah ke ${next}.`);
   } catch (e) { toast('Gagal mengubah status: ' + e.message); }
 }
+function waLink(nomor, nama, kode) {
+  let d = String(nomor || '').replace(/\D/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (!d.startsWith('62')) d = '62' + d;
+  if (!/^628\d{8,13}$/.test(d)) return null;     // nomor seluler Indonesia saja
+  const msg = `Halo ${nama}, kami dari Studio Flamboyan terkait pemesanan ${kode}.`;
+  return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+}
+
 function openWA() {
-  const d = order.nomor.replace(/\D/g, ''), intl = d.startsWith('62') ? d : '62' + d.replace(/^0/, '');
-  const msg = `Halo ${order.nama}, kami dari SIMASIF terkait pemesanan ${order.kode}.`;
-  window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  const url = waLink(order.nomor, order.nama, order.kode);
+  if (!url) return toast('Nomor WhatsApp pelanggan tidak valid.');
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 /* ====== SIDEBAR ====== */
