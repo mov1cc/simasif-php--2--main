@@ -29,12 +29,16 @@ final class DashboardOwner
         $dalam = [];          // pemesanan DIBUAT dalam rentang
         $pendapatan = 0;      // pembayaran LUNAS yang diverifikasi dalam rentang
         foreach ($db['pemesanan'] as $o) {
-            if (($o['bayar'] ?? '') === 'Lunas') {
-                $tb = $tgl(self::waktuBayar($o));
-                if (isset($perHari[$tb])) { $perHari[$tb] += (int) $o['total']; $pendapatan += (int) $o['total']; }
-            }
-            $td = $tgl($o['dibuat']);
-            if ($td >= $dari && $td <= $sampai) $dalam[] = $o;
+        $td = $tgl($o['dibuat']);
+        if ($td >= $dari && $td <= $sampai) $dalam[] = $o;
+        }
+
+        // pendapatan per hari dari view v_pendapatan_harian
+        $st = Db::pdo()->prepare('SELECT tgl::text AS tgl, total FROM v_pendapatan_harian
+                          WHERE tgl BETWEEN CAST(:a AS date) AND CAST(:b AS date)');
+        $st->execute([':a' => $dari, ':b' => $sampai]);
+        foreach ($st as $r) {
+        if (isset($perHari[$r['tgl']])) { $perHari[$r['tgl']] += (int) $r['total']; $pendapatan += (int) $r['total']; }
         }
 
         /* ---- statistik ---- */
@@ -106,14 +110,5 @@ final class DashboardOwner
             'peringkat' => array_slice($lay, 0, self::MAKS_RANK),
             'aktivitas' => $akt,
         ];
-    }
-
-    /** Waktu verifikasi pembayaran; data lama diambil dari riwayat. */
-    private static function waktuBayar(array $o): string
-    {
-        if (!empty($o['bayar_waktu'])) return $o['bayar_waktu'];
-        foreach ($o['history'] ?? [] as $h)
-            if (($h['status'] ?? '') === 'Pembayaran Diverifikasi') return $h['waktu'];
-        return $o['dibuat'];
     }
 }

@@ -91,16 +91,21 @@ final class PasswordResetApi
         $u = $i === null ? null : $db['users'][$i];
         $kirim = $u !== null && !empty($u['aktif']) && !$emailTerkunci;
 
-        $token = null;
-        if ($kirim) {
-            $token = bin2hex(random_bytes(32));
-            $pdo = Db::pdo();
-            $pdo->prepare('UPDATE password_reset SET used_at = now() WHERE user_id = :u AND used_at IS NULL')
-                ->execute([':u' => $u['id']]);            // token lama hangus
-            $pdo->prepare('INSERT INTO password_reset (user_id, token_hash, expires_at, ip)
-                           VALUES (:u, :h, now() + (:ttl || \' seconds\')::interval, :ip)')
-                ->execute([':u' => $u['id'], ':h' => hash('sha256', $token), ':ttl' => (string) self::TTL, ':ip' => $ip]);
-        }
+        $token = bin2hex(random_bytes(32));
+        $pdo = Db::pdo();
+        $pdo->beginTransaction();
+        try {
+        $pdo->prepare('UPDATE password_reset SET used_at = now() WHERE user_id = :u AND used_at IS NULL')
+        ->execute([':u' => $u['id']]);            // token lama hangus
+        $pdo->prepare('INSERT INTO password_reset (user_id, token_hash, expires_at, ip)
+                   VALUES (:u, :h, now() + (:ttl || \' seconds\')::interval, :ip)')
+        ->execute([':u' => $u['id'], ':h' => hash('sha256', $token), ':ttl' => (string) self::TTL, ':ip' => $ip]);
+        $pdo->commit();
+        } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $token = null;                                // gagal: jangan kirim email
+        error_log('Reset password: ' . $e->getMessage());
+    }
 
         $base = self::baseUrl();
         self::balasLalu(function () use ($u, $token, $email, $base) {
