@@ -32,11 +32,14 @@ async function loadDashboard() {
 }
 
 /* ====== TAMPILAN ====== */
-const card = (title, link, body) => `<div class="bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
+/* Tinggi area isi = batas maksimum baris (MAKS_VERIF = 5 baris), supaya kartu tetap
+   setinggi kondisi penuh walaupun datanya kosong/sedikit. */
+const BODY_MIN = 'min-height:22.5rem';   // 5 baris x ~4.2rem + jarak/padding
+const card = (title, link, body) => `<div class="h-full flex flex-col bg-white border-2 border-[#3478FF] rounded-2xl overflow-hidden shadow-md">
   <div class="bg-[#3478FF] text-white px-4 py-2.5 flex items-center justify-between gap-3"><span class="text-sm font-semibold">${title}</span>${link ? `<a href="${link[1]}" class="text-xs font-semibold hover:underline">${link[0]}</a>` : ''}</div>
-  <div class="p-3 flex flex-col gap-2">${body}</div></div>`;
+  <div class="p-3 flex flex-col gap-2 flex-1" style="${BODY_MIN}">${body}</div></div>`;
 const eye = id => `<button type="button" onclick="openDetail('${id}')" title="Lihat detail" class="bg-[#FFE600] hover:bg-yellow-400 shadow rounded-full w-14 h-7 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-eye"></i></button>`;
-const empty = t => `<div class="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-300 rounded-lg">${t}</div>`;
+const empty = t => `<div class="flex-1 flex items-center justify-center text-xs text-gray-500 text-center py-6 border border-dashed border-gray-300 rounded-lg">${t}</div>`;
 
 function renderGreeting() {
   const h = NOW.getHours(), w = h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam';
