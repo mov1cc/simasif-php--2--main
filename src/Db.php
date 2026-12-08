@@ -43,7 +43,15 @@ final class Db
     {
         if (self::$pdo !== null) return self::$pdo;
         $cfg = DbConfig::load();
-        $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $cfg['host'], $cfg['port'], $cfg['dbname']);
+        $sslmode = DbConfig::get('DB_SSLMODE', 'prefer');
+
+        $dsn = sprintf(
+        'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s',
+        $cfg['host'],
+        $cfg['port'],
+        $cfg['dbname'],
+        $sslmode
+        );
         try {
             self::$pdo = new \PDO($dsn, $cfg['user'], $cfg['pass'], [
                 \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
