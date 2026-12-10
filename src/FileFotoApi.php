@@ -85,7 +85,7 @@ final class FileFotoApi
 
     private static function aktor(): string
     {
-        return Auth::user(Db::read())['nama'] ?? 'Anonimus';
+        return Auth::user()['nama'] ?? 'Anonimus';
     }
 
     /* ---------- baca ---------- */

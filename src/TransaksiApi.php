@@ -151,7 +151,7 @@ final class TransaksiApi
 
     private static function aktor(): string
     {
-        return Auth::user(Db::read())['nama'] ?? 'Anonimus';
+        return Auth::user()['nama'] ?? 'Anonimus';
     }
 
     /** Pembayaran masih boleh diubah: belum lunas dan pemesanan masih di tahap awal. */

@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (min-width: 768px) { .nav-link[aria-current="location"] { border-bottom-color: #fff; } }
+@media (max-width: 767px) { .nav-link[aria-current="location"] { font-weight: 600; } }
+html { background-color: #fff; overscroll-behavior-y: none; }
+body { overscroll-behavior-y: none; }
+/* Footer tetap di dasar layar, di belakang konten */
+footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 0; }
+main { position: relative; z-index: 1; background-color: #fff;
+  background-image: linear-gradient(to right, rgba(0,0,0,.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,.12) 1px, transparent 1px);
+  background-size: 22px 22px; background-attachment: fixed; }

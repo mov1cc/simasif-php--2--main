@@ -32,7 +32,7 @@ final class AuditLog
     {
         try {
             if ($user === null && PHP_SAPI !== 'cli' && class_exists('Auth', false))
-                $user = Auth::user(Db::read());
+                $user = Auth::user();
 
             $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
             $ip = filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '-';

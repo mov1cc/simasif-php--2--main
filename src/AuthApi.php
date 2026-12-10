@@ -93,7 +93,7 @@ out(200, ['ok' => true, 'data' => Auth::publicUser($u)]);
     {
         self::needJson();
 
-        if ($cu = Auth::user(Db::read())) {
+        if ($cu = Auth::user()) {
         AuditLog::record('Auth', 'Logout', null, $cu);
     }
     Auth::signOut();
@@ -104,7 +104,7 @@ out(200, ['ok' => true, 'data' => Auth::publicUser($u)]);
 
     private static function me(): never
     {
-        $u = Auth::user(Db::read());
+        $u = Auth::user();
         if (!$u) out(401, ['error' => 'Belum masuk.']);
         out(200, ['data' => Auth::publicUser($u)]);
     }

@@ -1,11 +1,14 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/Db.php';
 
 /** Sesi login dan pembatas percobaan (rate limit). */
 final class Auth
 {
     public const SESI_DETIK = 28800;     // sesi login maksimal 8 jam
     public const JENDELA_DETIK = 900;    // jendela hitung + lama kunci: 15 menit
+    private static bool $userLoaded = false;
+    private static ?array $userCache = null;
 
     public static function env(string $k, string $default): string
     {
@@ -37,6 +40,8 @@ final class Auth
         self::startSession();
         session_regenerate_id(true);   // cegah session fixation
         $_SESSION = ['uid' => $uid, 'login_at' => time()];
+        self::$userLoaded = false;
+        self::$userCache = null;
     }
 
     public static function signOut(): void
@@ -46,22 +51,43 @@ final class Auth
         $p = session_get_cookie_params();
         setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => $p['path'], 'secure' => $p['secure'], 'httponly' => true, 'samesite' => 'Lax']);
         session_destroy();
+        self::$userLoaded = true;
+        self::$userCache = null;
     }
 
     /** User yang sedang login, atau null. Sesi otomatis batal bila akun nonaktif / password diganti setelah login. */
-    public static function user(array $db): ?array
+    public static function user(): ?array
     {
+        if (self::$userLoaded) return self::$userCache;
         self::startSession();
         $uid = $_SESSION['uid'] ?? null;
-        if (!is_string($uid)) return null;
         $at = (int) ($_SESSION['login_at'] ?? 0);
-        $i = findIdx($db['users'], $uid);
-        $u = $i === null ? null : $db['users'][$i];
-        if (time() - $at > self::SESI_DETIK || !$u || !$u['aktif'] || (int) ($u['pw_changed'] ?? 0) > $at) {
+        session_write_close();
+
+        if (!is_string($uid)) {
+            self::$userLoaded = true;
+            return null;
+        }
+        if (time() - $at > self::SESI_DETIK) {
             self::signOut();
             return null;
         }
-        return $u;
+
+        $st = Db::pdo()->prepare('SELECT * FROM users WHERE id = :id');
+        $st->execute([':id' => $uid]);
+        $u = $st->fetch();
+        if (!$u || !(bool) $u['aktif'] || (int) $u['pw_changed'] > $at) {
+            self::signOut();
+            return null;
+        }
+
+        self::$userCache = [
+            'id' => $u['id'], 'email' => $u['email'], 'nama' => $u['nama'], 'role' => $u['role'],
+            'nomor' => $u['nomor'] ?? null, 'password_hash' => $u['password_hash'], 'aktif' => (bool) $u['aktif'],
+            'pw_changed' => (int) $u['pw_changed'], 'dibuat' => $u['dibuat'], 'terakhir_masuk' => $u['terakhir_masuk'],
+        ];
+        self::$userLoaded = true;
+        return self::$userCache;
     }
 
     public static function publicUser(array $u): array

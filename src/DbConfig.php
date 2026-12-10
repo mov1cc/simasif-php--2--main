@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   DB_USER    - nama pengguna          (default: postgres)
  *   DB_PASS    - kata sandi             (default: kosong)
  *   DB_SCHEMA  - schema opsional        (default: public)
+ *   DB_PERSISTENT - koneksi PDO persisten (default: false; aktifkan bila memakai pooler)
  */
 final class DbConfig
 {

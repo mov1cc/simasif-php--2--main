@@ -332,8 +332,22 @@ set_exception_handler(function (Throwable $t) {
     if ($code === 500 && !($t instanceof RuntimeException)) error_log((string) $t);
     out($code, ['error' => $code === 500 && !($t instanceof RuntimeException) ? 'Kesalahan server.' : $t->getMessage()]);
 });
-try { PemesananKedaluwarsa::hapus(); }
-catch (Throwable $t) { error_log('Sweep kedaluwarsa gagal: ' . $t->getMessage()); }
+$sweepFlag = @fopen(sys_get_temp_dir() . '/simasif_sweep', 'c+');
+if ($sweepFlag !== false) {
+    if (flock($sweepFlag, LOCK_EX)) {
+        $lastSweep = (int) stream_get_contents($sweepFlag);
+        if (time() - $lastSweep >= 60) {
+            ftruncate($sweepFlag, 0);
+            rewind($sweepFlag);
+            fwrite($sweepFlag, (string) time());
+            fflush($sweepFlag);
+            try { PemesananKedaluwarsa::hapus(); }
+            catch (Throwable $t) { error_log('Sweep kedaluwarsa gagal: ' . $t->getMessage()); }
+        }
+        flock($sweepFlag, LOCK_UN);
+    }
+    fclose($sweepFlag);
+}
 $m = $_SERVER['REQUEST_METHOD'];
 $p = rtrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 $p = preg_replace('#^.*?/api(?=/)#', '/api', $p);   // toleran bila aplikasi ada di subfolder
@@ -341,7 +355,7 @@ $r = [];
 
 $terbuka = ['/api/auth/login', '/api/auth/logout', '/api/auth/me',
             '/api/auth/lupa-password', '/api/auth/cek-token', '/api/auth/buat-password'];
-if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Auth::user(Db::read()) === null) {
+if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Auth::user() === null) {
     header('Cache-Control: no-store');
     out(401, ['error' => 'Belum masuk. Silakan login.']);
 }
@@ -627,7 +641,7 @@ if (preg_match('#^/api/pemesanan/([\w-]+)(/status|/pembayaran)?$#', $p, $r)) {
         $b = readJson();
         $b = is_array($b) ? $b : [];
         $err = ValidatePemesanan::catatan($b['catatan'] ?? null);
-        $aktor = Auth::user($db)['nama'] ?? 'Anonimus';
+        $aktor = Auth::user()['nama'] ?? 'Anonimus';
         if ($err !== '') out(422, ['errors' => ['catatan' => $err]]);
         [$c, $body] = Db::write(function (array &$db) use ($id, $b, $aktor) {
             $i = findIdx($db['pemesanan'], $id);
@@ -682,7 +696,7 @@ if ($p === '/api/workflow' && $m === 'GET') {
 /* --- dashboard --- */
 if ($p === '/api/dashboard' && $m === 'GET') {
     $db = Db::read();
-    $u = Auth::user($db);
+    $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     header('Cache-Control: no-store');
     out(200, ['data' => Dashboard::data($db, $u)]);
@@ -691,7 +705,7 @@ if ($p === '/api/dashboard' && $m === 'GET') {
 /* --- dashboard owner (hanya role owner) --- */
 if ($p === '/api/dashboard/owner' && $m === 'GET') {
     $db = Db::read();
-    $u = Auth::user($db);
+    $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses dashboard ini.']);
     $hari = ctype_digit(qs('hari')) ? (int) qs('hari') : DashboardOwner::HARI_DEFAULT;
@@ -702,7 +716,7 @@ if ($p === '/api/dashboard/owner' && $m === 'GET') {
 /* --- laporan pemesanan (hanya role owner) --- */
 if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
     $db = Db::read();
-    $u = Auth::user($db);
+    $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
     $dari = qs('dari'); $sampai = qs('sampai'); $status = qs('status');
@@ -717,7 +731,7 @@ if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
 /* --- laporan pendapatan (hanya role owner) --- */
 if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
     $db = Db::read();
-    $u = Auth::user($db);
+    $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
     $dari = qs('dari'); $sampai = qs('sampai'); $status = qs('status');
@@ -732,7 +746,7 @@ if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
 /* --- audit log (hanya role owner) --- */
 if ($p === '/api/audit-log' && $m === 'GET') {
     $db = Db::read();
-    $u = Auth::user($db);
+    $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses audit log.']);
     $dari = qs('dari'); $sampai = qs('sampai'); $modul = qs('modul'); $pengguna = qs('pengguna');

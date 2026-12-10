@@ -22,7 +22,7 @@ final class ProfilApi
         $sub = $r[1] ?? '';
         header('Cache-Control: no-store');
 
-        $u = Auth::user(Db::read());
+        $u = Auth::user();
         if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
 
         if ($sub === '' && $m === 'GET') out(200, ['data' => self::view($u)]);

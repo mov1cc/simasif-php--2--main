@@ -25,7 +25,7 @@ final class PegawaiApi
         if (!preg_match('#^/api/pegawai(?:/([\w-]+))?$#', $p, $r)) return;
         $id = $r[1] ?? null;
 
-        $u = Auth::user(Db::read());
+        $u = Auth::user();
         if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
         if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengelola pegawai.']);
         header('Cache-Control: no-store');

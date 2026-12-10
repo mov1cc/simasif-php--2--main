@@ -1,0 +1,31 @@
+.icon-panel-sidebar {
+  --pn: #0a44e0;
+}
+
+.icon-panel-topbar {
+  --pn: #0a3fdc;
+}
+
+.crop-stage-touch {
+  touch-action: none;
+}
+
+.crop-image-limit {
+  max-height: 50vh;
+}
+
+.schedule-panel-default {
+  --pw: 280px;
+}
+
+.svg-sprite {
+  position: absolute;
+}
+
+.footer-brand-color {
+  --fbg: #2a6aff;
+}
+
+.status-ok-color {
+  color: var(--ok);
+}

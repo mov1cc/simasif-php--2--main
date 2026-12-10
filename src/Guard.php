@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/Db.php';
 require_once __DIR__ . '/Auth.php';
 
-if (!function_exists('findIdx')) {   // dipakai Auth::user()
+if (!function_exists('findIdx')) {
     function findIdx(array $rows, string $id): ?int
     {
         foreach ($rows as $i => $r) if ($r['id'] === $id) return $i;
@@ -26,7 +26,7 @@ final class Guard
     public static function requireLogin(): array
     {
         self::noStore();
-        $u = Auth::user(Db::read());
+        $u = Auth::user();
         if ($u === null) {
             http_response_code(302);
             header('Location: Login.html');

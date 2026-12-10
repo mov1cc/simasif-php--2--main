@@ -57,6 +57,7 @@ final class Db
                 \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
                 \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
                 \PDO::ATTR_EMULATE_PREPARES => false,
+                \PDO::ATTR_PERSISTENT => filter_var(DbConfig::get('DB_PERSISTENT', 'false'), FILTER_VALIDATE_BOOL),
             ]);
             // set search_path supaya schema bisa dikonfigurasi
             if ($cfg['schema'] !== '' && $cfg['schema'] !== 'public') {
