@@ -9,7 +9,7 @@ declare(strict_types=1);
  *
  *   DB_HOST    - host PostgreSQL        (default: 127.0.0.1)
  *   DB_PORT    - port                   (default: 5432)
- *   DB_NAME    - nama basis data        (default: simasif_flamboyan_studio)
+ *   DB_NAME    - nama basis data        (default: postgres)
  *   DB_USER    - nama pengguna          (default: postgres)
  *   DB_PASS    - kata sandi             (default: kosong)
  *   DB_SCHEMA  - schema opsional        (default: public)
@@ -26,7 +26,7 @@ final class DbConfig
         return [
             'host'   => self::env('DB_HOST', '127.0.0.1'),
             'port'   => self::env('DB_PORT', '5432'),
-            'dbname' => self::env('DB_NAME', 'simasif_flamboyan_studio'),
+            'dbname' => self::env('DB_NAME', 'postgres'),
             'user'   => self::env('DB_USER', 'postgres'),
             'pass'   => self::env('DB_PASS', ''),
             'schema' => self::env('DB_SCHEMA', 'public'),
