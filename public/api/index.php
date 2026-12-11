@@ -176,10 +176,9 @@ function savePemesanan(): never
         $db['layanan'][$li]['sesi'] = ($db['layanan'][$li]['sesi'] ?? 0) + 1;
 
         return [201, ['ok' => true, 'data' => pemDetail($row)]];
-    });
+    }, ['layanan', 'addon', 'pelanggan', 'pemesanan']);
     out($code, $body);
 }
-
 /* ---------- simpan layanan (POST / PUT) ---------- */
 function saveLayanan(?string $id): never
 {
@@ -225,7 +224,7 @@ function saveLayanan(?string $id): never
         $row = ['id' => newId('s'), 'aktif' => $data['tampil_publik'], 'sesi' => 0, 'dibuat' => date('c')] + $data;
         $db['layanan'][] = $row;
         return [201, ['ok' => true, 'data' => $row]];
-    });
+    }, ['layanan']);
         $nama = $body['data']['nama'] ?? null;
         AuditLog::ok($code, 'Layanan', $id === null ? 'Tambah layanan' : 'Ubah layanan',
         ['id' => $body['data']['id'] ?? $id, 'nama' => $nama] + ($id === null ? [] : ['perubahan' => AuditLog::diff($old, $body['data'] ?? null,
@@ -273,7 +272,7 @@ function saveAddOn(?string $id): never
         $row = ['id' => newId('a'), 'layanan_id' => $lid, 'aktif' => true, 'urutan' => $n] + $data;
         $db['addon'][] = $row;
         return [201, ['ok' => true, 'data' => $row]];
-    });
+    }, ['layanan', 'addon']);
         AuditLog::ok($code, 'Layanan', $id === null ? 'Tambah add on' : 'Ubah add on', [
         'id' => $body['data']['id'] ?? $id,
         'nama' => $body['data']['nama'] ?? null,
@@ -317,7 +316,7 @@ function savePelanggan(?string $id): never
         $row = ['id' => newId('c'), 'pemesanan' => 0, 'berjalan' => 0, 'terdaftar' => date('c')] + $data;
         $db['pelanggan'][] = $row;
         return [201, ['ok' => true, 'data' => $row]];
-    });
+    }, ['pelanggan']);
 
     AuditLog::ok($code, 'Pelanggan', $id === null ? 'Tambah pelanggan' : 'Ubah pelanggan', [
         'id' => $body['data']['id'] ?? $id, 'nama' => $body['data']['nama'] ?? null, 'nomor' => $body['data']['nomor'] ?? null,
@@ -332,22 +331,6 @@ set_exception_handler(function (Throwable $t) {
     if ($code === 500 && !($t instanceof RuntimeException)) error_log((string) $t);
     out($code, ['error' => $code === 500 && !($t instanceof RuntimeException) ? 'Kesalahan server.' : $t->getMessage()]);
 });
-$sweepFlag = @fopen(sys_get_temp_dir() . '/simasif_sweep', 'c+');
-if ($sweepFlag !== false) {
-    if (flock($sweepFlag, LOCK_EX)) {
-        $lastSweep = (int) stream_get_contents($sweepFlag);
-        if (time() - $lastSweep >= 60) {
-            ftruncate($sweepFlag, 0);
-            rewind($sweepFlag);
-            fwrite($sweepFlag, (string) time());
-            fflush($sweepFlag);
-            try { PemesananKedaluwarsa::hapus(); }
-            catch (Throwable $t) { error_log('Sweep kedaluwarsa gagal: ' . $t->getMessage()); }
-        }
-        flock($sweepFlag, LOCK_UN);
-    }
-    fclose($sweepFlag);
-}
 $m = $_SERVER['REQUEST_METHOD'];
 $p = rtrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 $p = preg_replace('#^.*?/api(?=/)#', '/api', $p);   // toleran bila aplikasi ada di subfolder
@@ -382,7 +365,7 @@ if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
             if ($i === null) return [404, ['error' => 'Layanan tidak ditemukan.']];
             foreach (['tampil_publik', 'aktif'] as $k) if (array_key_exists($k, $b)) $db['layanan'][$i][$k] = $b[$k];
             return [200, ['ok' => true, 'data' => $db['layanan'][$i]]];
-        });
+        }, ['layanan']);
 
         AuditLog::ok($c, 'Layanan', 'Ubah status tampil layanan', [
         'id' => $id,
@@ -403,7 +386,7 @@ if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
             $db['addon'] = array_values(array_filter($db['addon'], fn($a) => $a['layanan_id'] !== $id));
             $db['gallery'] = array_values(array_filter($db['gallery'], fn($g) => $g['layanan_id'] !== $id));
             return [200, ['ok' => true]];
-        });
+        }, ['layanan', 'addon', 'gallery', 'pemesanan']);
 
         AuditLog::ok($c, 'Layanan', 'Hapus layanan', [
         'id' => $id,
@@ -434,7 +417,7 @@ if ($p === '/api/add-on/order' && $m === 'PUT') {
             if ($i !== null) $db['addon'][$i]['urutan'] = $n;
         }
         return [200, ['ok' => true]];
-    });
+    }, ['addon']);
     out($c, $body);
 }
 if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
@@ -452,7 +435,7 @@ if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
             if ($i === null) return [404, ['error' => 'Add on tidak ditemukan.']];
             $db['addon'][$i]['aktif'] = $b['aktif'];
             return [200, ['ok' => true, 'data' => $db['addon'][$i]]];
-        });
+        }, ['addon']);
 
         AuditLog::ok($c, 'Layanan', 'Ubah status add on', [
         'id' => $id,
@@ -466,7 +449,7 @@ if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
         [$c, $body] = Db::write(function (array &$db) use ($id) {
             $db['addon'] = array_values(array_filter($db['addon'], fn($a) => $a['id'] !== $id));
             return [200, ['ok' => true]];
-        });
+        }, ['addon']);
 
         AuditLog::ok($c, 'Layanan', 'Hapus add on', [
         'id' => $id,
@@ -499,7 +482,7 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
             $g = ['id' => newId('g'), 'layanan_id' => $lid, 'url' => saveImage($type, $buf), 'caption' => '', 'cover' => $n === 0, 'urutan' => $n];
             $db['gallery'][] = $g;
             return [201, ['ok' => true, 'data' => $g]];
-        });
+        }, ['gallery']);
         AuditLog::ok($c, 'Layanan', 'Unggah gambar galeri', [
         'layanan_id' => $lid,
         'gambar_id' => $body['data']['id'] ?? null
@@ -517,7 +500,7 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
             }
             gNorm($db, $lid);
             return [200, ['ok' => true]];
-        });
+        }, ['gallery']);
         out($c, $body);
     }
 
@@ -536,7 +519,7 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
                 $db['gallery'][$i]['url'] = saveImage($type, $buf);
                 removeFile($old);
                 return [200, ['ok' => true, 'data' => $db['gallery'][$i]]];
-            });
+            }, ['gallery']);
             out($c, $body);
         }
         if ($m === 'PUT') {
@@ -551,7 +534,7 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
                     foreach ($db['gallery'] as $k => $g) if ($g['layanan_id'] === $lid) $db['gallery'][$k]['cover'] = ($k === $i);
                 gNorm($db, $lid);
                 return [200, ['ok' => true, 'data' => $db['gallery'][$i]]];
-            });
+            }, ['gallery']);
             out($c, $body);
         }
         if ($m === 'DELETE') {
@@ -561,7 +544,7 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
                 array_splice($db['gallery'], $i, 1);
                 gNorm($db, $lid);
                 return [200, ['ok' => true]];
-            });
+            }, ['gallery']);
 
             AuditLog::ok($c, 'Layanan', 'Hapus gambar galeri', [
             'layanan_id' => $lid,
@@ -592,7 +575,7 @@ if (preg_match('#^/api/pelanggan/([\w-]+)$#', $p, $r)) {
                 return [409, ['error' => 'Pelanggan masih punya pemesanan yang sedang berjalan.']];
             array_splice($db['pelanggan'], $i, 1);
             return [200, ['ok' => true]];
-        });
+        }, ['pelanggan']);
 
                 AuditLog::ok($c, 'Pelanggan', 'Hapus pelanggan', ['id' => $id, 'nama' => $db['pelanggan'][$i]['nama']]);
 
@@ -603,38 +586,85 @@ if (preg_match('#^/api/pelanggan/([\w-]+)$#', $p, $r)) {
 /* --- pemesanan --- */
 if ($p === '/api/pemesanan') {
     if ($m === 'GET') {
-        $db = Db::read(['pemesanan']);
         $tz = new DateTimeZone('Asia/Jakarta');
-        $term = V::lower(V::str(qs('q'))); $digits = preg_replace('/\D/', '', $term);
+        $termRaw = V::str(qs('q'));
+        $term = V::lower($termRaw); $digits = preg_replace('/\D/', '', $term);
         $phone = $digits !== '' && preg_match('/^[\d\s+\-()]+$/', $term);
         $st = qs('status'); $by = qs('bayar'); $tgl = qs('tanggal');
-
-        $exact = $term !== '' ? array_filter($db['pemesanan'], fn($o) => V::lower($o['kode']) === $term) : [];
-        $base = $exact ?: array_filter($db['pemesanan'], fn($o) => $term === '' || str_contains(V::lower($o['nama']), $term)
-            || str_contains(V::lower($o['kode']), $term) || ($phone && str_contains($o['nomor'], $digits)));
-        $rows = array_values(array_filter($base, fn($o) =>
-            ($st === '' || $st === 'semua' || $o['status'] === $st) &&
-            ($by === '' || $by === 'semua' || $o['bayar'] === $by) &&
-            ($tgl === '' || (new DateTimeImmutable($o['jadwal']))->setTimezone($tz)->format('Y-m-d') === $tgl)));
-
+        $page = max(1, ctype_digit(qs('page')) ? (int) qs('page') : 1);
+        $per = min(100, max(1, ctype_digit(qs('per')) ? (int) qs('per') : 10));
+        $where = [];
+        $params = [];
+        if ($term !== '') {
+            $exact = Db::fetchRows(
+                'SELECT id FROM pemesanan WHERE kode = :kode LIMIT 1',
+                [':kode' => strtoupper($termRaw)]
+            );
+            if ($exact) {
+                $where[] = 'kode = :exact_kode';
+                $params[':exact_kode'] = strtoupper($termRaw);
+            } else {
+                $where[] = '(position(:term in lower(nama)) > 0 OR position(:term_kode in lower(kode)) > 0'
+                    . ($phone ? " OR position(:digits in regexp_replace(nomor, '[^0-9]', '', 'g')) > 0" : '') . ')';
+                $params[':term'] = $term;
+                $params[':term_kode'] = $term;
+                if ($phone) $params[':digits'] = $digits;
+            }
+        }
+        if ($st !== '' && $st !== 'semua') { $where[] = 'status = :status'; $params[':status'] = $st; }
+        if ($by !== '' && $by !== 'semua') { $where[] = 'bayar = :bayar'; $params[':bayar'] = $by; }
+        if ($tgl !== '') {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl, $tm) || !checkdate((int) $tm[2], (int) $tm[3], (int) $tm[1]))
+                out(422, ['errors' => ['tanggal' => 'Tanggal tidak valid.']]);
+            $where[] = "((jadwal::timestamptz AT TIME ZONE 'Asia/Jakarta')::date = CAST(:tanggal AS date))";
+            $params[':tanggal'] = $tgl;
+        }
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $count = (int) (Db::fetchRows('SELECT COUNT(*) AS jumlah FROM pemesanan' . $whereSql, $params)[0]['jumlah'] ?? 0);
         $sort = qs('sort');
-        if ($sort === 'az' || $sort === 'za')
-            usort($rows, fn($a, $b) => strcmp(V::lower($a['nama']), V::lower($b['nama'])) * ($sort === 'az' ? 1 : -1));
-        else
-            usort($rows, fn($a, $b) => strtotime($b['dibuat']) <=> strtotime($a['dibuat']));   // terbaru dulu
-
-        out(200, ['data' => array_map('pemRow', $rows), 'stats' => pemStats($db['pemesanan'])]);
+        $order = $sort === 'az' ? 'lower(nama) ASC' : ($sort === 'za' ? 'lower(nama) DESC' : 'dibuat::timestamptz DESC');
+        $offset = ($page - 1) * $per;
+        $rows = Db::fetchRows(
+            'SELECT id, kode, pelanggan_id, nama, nomor, layanan, jadwal, status, bayar, total '
+                . 'FROM pemesanan' . $whereSql . " ORDER BY $order LIMIT $per OFFSET $offset",
+            $params
+        );
+        $today = new DateTimeImmutable('today', $tz);
+        $week = new DateTimeImmutable('monday this week', $tz);
+        $statsRow = Db::fetchRows(
+            "SELECT COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE status = 'Selesai') AS selesai,
+                COUNT(*) FILTER (WHERE bayar = 'Lunas') AS lunas,
+                COUNT(*) FILTER (WHERE status = 'Menunggu Pembayaran') AS menunggu_pembayaran,
+                COUNT(*) FILTER (WHERE jadwal::timestamptz >= CAST(:hari_mulai AS timestamptz)
+                    AND jadwal::timestamptz < CAST(:hari_akhir AS timestamptz)) AS hari_ini,
+                COUNT(*) FILTER (WHERE jadwal::timestamptz >= CAST(:minggu_mulai AS timestamptz)
+                    AND jadwal::timestamptz < CAST(:minggu_akhir AS timestamptz)) AS minggu_ini
+             FROM pemesanan",
+            [
+                ':hari_mulai' => $today->format('c'),
+                ':hari_akhir' => $today->modify('+1 day')->format('c'),
+                ':minggu_mulai' => $week->format('c'),
+                ':minggu_akhir' => $week->modify('+7 days')->format('c'),
+            ]
+        )[0];
+        $stats = array_map('intval', $statsRow);
+        $pages = max(1, (int) ceil($count / $per));
+        out(200, [
+            'data' => array_map('pemRow', $rows),
+            'stats' => $stats,
+            'pagination' => ['page' => min($page, $pages), 'per' => $per, 'total' => $count, 'pages' => $pages],
+        ]);
     }
     if ($m === 'POST') savePemesanan();
 }
 if (preg_match('#^/api/pemesanan/([\w-]+)(/status|/pembayaran)?$#', $p, $r)) {
     $id = $r[1];
     $sub = $r[2] ?? '';
-    $db = Db::read(['pemesanan']);
-    $i = findIdx($db['pemesanan'], $id);
-    if ($i === null) out(404, ['error' => 'Pemesanan tidak ditemukan.']);
+    $o = Db::findPemesananById($id);
+    if ($o === null) out(404, ['error' => 'Pemesanan tidak ditemukan.']);
 
-    if ($sub === '' && $m === 'GET') out(200, ['data' => pemDetail($db['pemesanan'][$i])]);
+    if ($sub === '' && $m === 'GET') out(200, ['data' => pemDetail($o)]);
 
     /* ubah status: harus tepat satu langkah ke status berikutnya */
     if ($sub === '/status' && $m === 'PATCH') {
@@ -667,10 +697,10 @@ if (preg_match('#^/api/pemesanan/([\w-]+)(/status|/pembayaran)?$#', $p, $r)) {
                 if ($pi !== null) $db['pelanggan'][$pi]['berjalan'] = max(0, ($db['pelanggan'][$pi]['berjalan'] ?? 0) - 1);
             }
             return [200, ['ok' => true, 'data' => pemDetail($o)]];
-        });
+        }, ['pemesanan', 'pelanggan']);
 
                 AuditLog::ok($c, 'Workflow', 'Ubah Status Pemesanan', [
-            'dari' => $db['pemesanan'][$i]['status'], 'ke' => $body['data']['status'] ?? null,
+                    'dari' => $o['status'], 'ke' => $body['data']['status'] ?? null,
             'catatan' => V::str($b['catatan'] ?? null) ?: null,
             'kode_unik' => $body['data']['kode'] ?? null, 'pemesanan_id' => $id]);
 
@@ -683,19 +713,19 @@ if ($p === '/api/jadwal' && $m === 'GET') {
     $dari = qs('dari'); $sampai = qs('sampai');
     $err = Jadwal::validate($dari, $sampai);
     if ($err) out(422, ['errors' => $err]);
-    $db = Db::read(['pemesanan', 'layanan']);
-    out(200, ['data' => Jadwal::rows($db, $dari, $sampai), 'config' => Jadwal::config($db)]);
+    $db = Db::read(['layanan']);
+    out(200, ['data' => Jadwal::rowsFromDatabase($dari, $sampai), 'config' => Jadwal::config($db)]);
 }
 
 /* --- workflow --- */
 if ($p === '/api/workflow' && $m === 'GET') {
-    $db = Db::read(['pemesanan']);
+    $db = ['pemesanan' => Db::fetchRows('SELECT id, kode, nama, layanan, jadwal, status, bayar FROM pemesanan ORDER BY jadwal ASC')];
     out(200, Workflow::board($db, qs('q')));   // ?q= cari nama/kode (opsional)
 }
 
 /* --- dashboard --- */
 if ($p === '/api/dashboard' && $m === 'GET') {
-    $db = Db::read(['pemesanan', 'layanan']);
+    $db = ['pemesanan' => Db::dashboardOrders(), 'layanan' => Db::read(['layanan'])['layanan']];
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     header('Cache-Control: no-store');
@@ -704,7 +734,10 @@ if ($p === '/api/dashboard' && $m === 'GET') {
 
 /* --- dashboard owner (hanya role owner) --- */
 if ($p === '/api/dashboard/owner' && $m === 'GET') {
-    $db = Db::read(['pemesanan', 'users']);
+    $db = [
+        'pemesanan' => Db::dashboardOrders(),
+        'users' => Db::fetchRows("SELECT id, role, aktif FROM users WHERE role = 'pegawai' AND aktif = TRUE"),
+    ];
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses dashboard ini.']);
@@ -715,14 +748,13 @@ if ($p === '/api/dashboard/owner' && $m === 'GET') {
 
 /* --- laporan pemesanan (hanya role owner) --- */
 if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
-    $db = Db::read(['pemesanan', 'layanan']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
     $dari = qs('dari'); $sampai = qs('sampai'); $status = qs('status');
     if ($err = Laporan::validate($dari, $sampai, $status)) out(422, ['errors' => $err]);
     header('Cache-Control: no-store');
-    $d = Laporan::pemesanan($db, $dari, $sampai, $status);
+    $d = Laporan::fromDatabase($dari, $sampai, $status);
     $d['dicetak_oleh'] = $u['nama'];
     $d['dicetak_pada'] = nowIso();
     out(200, ['data' => $d]);
@@ -730,14 +762,13 @@ if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
 
 /* --- laporan pendapatan (hanya role owner) --- */
 if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
-    $db = Db::read(['pemesanan', 'layanan']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
     $dari = qs('dari'); $sampai = qs('sampai'); $status = qs('status');
     if ($err = LaporanPendapatan::validate($dari, $sampai, $status)) out(422, ['errors' => $err]);
     header('Cache-Control: no-store');
-    $d = LaporanPendapatan::data($db, $dari, $sampai, $status);
+    $d = LaporanPendapatan::fromDatabase($dari, $sampai, $status);
     $d['dicetak_oleh'] = $u['nama'];
     $d['dicetak_pada'] = nowIso();
     out(200, ['data' => $d]);

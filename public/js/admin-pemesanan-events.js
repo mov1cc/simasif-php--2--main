@@ -16,15 +16,15 @@ try{this.showPicker()}catch(e){}
     },
     "input": {
       "h3": function (event) {
-q=this.value; page=1; renderTable()
+q=this.value; page=1; clearTimeout(this.searchTimer); this.searchTimer=setTimeout(loadOrders,250)
       }
     },
     "change": {
       "h4": function (event) {
-stat=this.value; page=1; renderTable()
+stat=this.value; page=1; loadOrders()
       },
       "h5": function (event) {
-pay=this.value; page=1; renderTable()
+pay=this.value; page=1; loadOrders()
       },
       "h8": function (event) {
 setDate(this.value)

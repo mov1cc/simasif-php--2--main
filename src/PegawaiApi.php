@@ -101,7 +101,7 @@ final class PegawaiApi
                     'aktif' => ($b['aktif'] ?? true) === true, 'pw_changed' => 0, 'dibuat' => date('c'), 'terakhir_masuk' => null] + $data;
             $db['users'][] = $row;
             return [201, ['ok' => true, 'data' => self::view($row)]];
-        });
+        }, ['users']);
 
         $d = $body['data'] ?? null;
         AuditLog::ok($c, 'User', $id === null ? 'Tambah pegawai' : 'Ubah pegawai', [
@@ -124,7 +124,7 @@ final class PegawaiApi
             if ($i === null || $db['users'][$i]['role'] !== 'pegawai') return [404, ['error' => 'Pegawai tidak ditemukan.']];
             $db['users'][$i]['aktif'] = $b['aktif'];            // sesi login langsung batal lewat Auth::user()
             return [200, ['ok' => true, 'data' => self::view($db['users'][$i])]];
-        });
+        }, ['users']);
         $d = $body['data'] ?? null;
         AuditLog::ok($c, 'User', $b['aktif'] ? 'Aktifkan akun pegawai' : 'Nonaktifkan akun pegawai',
             ['id' => $id, 'nama' => $d['nama'] ?? null, 'email' => $d['email'] ?? null]);
@@ -151,7 +151,7 @@ final class PegawaiApi
             $info = ['id' => $u['id'], 'nama' => $u['nama'], 'email' => $u['email']];
             array_splice($db['users'], $i, 1);
             return [200, ['ok' => true]];
-        });
+        }, ['users', 'pemesanan', 'file_foto']);
         AuditLog::ok($c, 'User', 'Hapus akun pegawai', $info);
         out($c, $body);
     }

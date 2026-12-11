@@ -102,7 +102,7 @@ final class PasswordResetApi
     return [200, [
         'email_terkunci' => $emailTerkunci
     ]];
-});
+}, ['auth_limit']);
 
 if ($kode === 429) {
     out($kode, $hasil);

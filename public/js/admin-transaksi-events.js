@@ -22,7 +22,7 @@ closeModal('proofModal')
     },
     "input": {
       "h3": function (event) {
-q=this.value; page=1; renderTable()
+q=this.value; page=1; clearTimeout(this.searchTimer); this.searchTimer=setTimeout(loadTrx,250)
       },
       "h6": function (event) {
 liveAlasan()
@@ -30,10 +30,10 @@ liveAlasan()
     },
     "change": {
       "h4": function (event) {
-fStatus=this.value; page=1; renderTable()
+fStatus=this.value; page=1; loadTrx()
       },
       "h5": function (event) {
-fMetode=this.value; page=1; renderTable()
+fMetode=this.value; page=1; loadTrx()
       }
     }
   };

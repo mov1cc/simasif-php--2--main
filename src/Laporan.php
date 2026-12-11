@@ -24,7 +24,7 @@ final class Laporan
         return [];
     }
 
-    public static function pemesanan(array $db, string $dari, string $sampai, string $status): array
+    public static function pemesanan(array $db, string $dari, string $sampai, string $status, ?int $totalSemua = null): array
     {
         $tz = new DateTimeZone('Asia/Jakarta');
         $tgl = fn(string $iso): string => (new DateTimeImmutable($iso))->setTimezone($tz)->format('Y-m-d');
@@ -60,7 +60,7 @@ final class Laporan
             'periode' => ['dari' => $dari, 'sampai' => $sampai, 'status' => $semuaStatus ? 'semua' : $status],
             'stats' => [
                 'periode_ini' => count($rows),
-                'total_semua' => count($db['pemesanan']),
+                'total_semua' => $totalSemua ?? count($db['pemesanan']),
                 'total_tagihan' => array_sum(array_column($rows, 'total')),
                 'lunas' => $n(fn($r) => $r['bayar'] === 'Lunas'),
                 'selesai' => $n(fn($r) => $r['status'] === 'Selesai'),
@@ -70,5 +70,30 @@ final class Laporan
             'per_layanan' => $perLayanan,
             'data' => $rows,
         ];
+    }
+
+    public static function fromDatabase(string $dari, string $sampai, string $status): array
+    {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $awal = new DateTimeImmutable($dari . ' 00:00:00', $tz);
+        $akhir = (new DateTimeImmutable($sampai . ' 00:00:00', $tz))->modify('+1 day');
+        $where = [
+            'jadwal IS NOT NULL',
+            'jadwal::timestamptz >= CAST(:awal AS timestamptz)',
+            'jadwal::timestamptz < CAST(:akhir AS timestamptz)',
+        ];
+        $params = [':awal' => $awal->format('c'), ':akhir' => $akhir->format('c')];
+        if ($status !== '' && $status !== 'semua') {
+            $where[] = 'status = :status';
+            $params[':status'] = $status;
+        }
+        $rows = Db::fetchRows(
+            'SELECT id, dibuat, kode, nama, layanan, jadwal, status, bayar, total FROM pemesanan WHERE '
+                . implode(' AND ', $where),
+            $params
+        );
+        $total = (int) (Db::fetchRows('SELECT COUNT(*) AS jumlah FROM pemesanan')[0]['jumlah'] ?? 0);
+        $db = ['pemesanan' => $rows, 'layanan' => Db::read(['layanan'])['layanan']];
+        return self::pemesanan($db, $dari, $sampai, $status, $total);
     }
 }

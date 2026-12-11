@@ -31,7 +31,11 @@ final class PemesananKedaluwarsa
         // cek murah dulu (tanpa transaksi tulis) supaya request biasa tidak ikut menulis ulang DB
         $now = time();
         $ada = false;
-        foreach (Db::read(['pemesanan'])['pemesanan'] as $o) if (self::kedaluwarsa($o, $now)) { $ada = true; break; }
+        $candidates = Db::fetchRows(
+            "SELECT id, bayar, status, bukti_file, dibuat FROM pemesanan
+             WHERE bayar = 'Belum Dibayar' AND status IN ('Pemesanan Dibuat', 'Menunggu Pembayaran')"
+        );
+        foreach ($candidates as $o) if (self::kedaluwarsa($o, $now)) { $ada = true; break; }
         if (!$ada) return 0;
 
         $log = []; $berkas = []; $bukti = [];
@@ -57,7 +61,7 @@ final class PemesananKedaluwarsa
             $db['file_foto'] = array_values(array_filter($db['file_foto'], fn($f) => !isset($ids[$f['pemesanan_id']])));
             $db['pemesanan'] = array_values(array_filter($db['pemesanan'], fn($o) => !isset($ids[$o['id']])));
             return [200, []];
-        });
+        }, ['pemesanan', 'pelanggan', 'layanan', 'file_foto']);
 
         if ($c >= 400 || !$log) return 0;
 

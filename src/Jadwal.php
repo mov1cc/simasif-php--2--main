@@ -58,6 +58,39 @@ final class Jadwal
         return $rows;
     }
 
+    /** Fetch only scheduled bookings within the requested local-date window. */
+    public static function rowsFromDatabase(string $dari, string $sampai): array
+    {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $start = new DateTimeImmutable($dari . ' 00:00:00', $tz);
+        $end = (new DateTimeImmutable($sampai . ' 00:00:00', $tz))->modify('+1 day');
+        $records = Db::fetchRows(
+            "SELECT o.id, o.kode, o.nama, o.nomor, o.layanan, o.jadwal, o.durasi_menit, o.status, o.bayar
+             FROM pemesanan o LEFT JOIN layanan l ON l.id = o.layanan_id
+             WHERE o.jadwal IS NOT NULL
+               AND o.jadwal::timestamptz >= CAST(:awal AS timestamptz)
+               AND o.jadwal::timestamptz < CAST(:akhir AS timestamptz)
+               AND COALESCE(l.kebutuhan_jadwal, TRUE)",
+            [':awal' => $start->format('c'), ':akhir' => $end->format('c')]
+        );
+
+        $rows = [];
+        foreach ($records as $o) {
+            $d = (new DateTimeImmutable($o['jadwal']))->setTimezone($tz);
+            $mulai = (int) $d->format('G') * 60 + (int) $d->format('i');
+            $dur = (int) $o['durasi_menit'];
+            $rows[] = [
+                'id' => $o['id'], 'kode' => $o['kode'], 'nama' => $o['nama'], 'nomor' => $o['nomor'],
+                'layanan' => $o['layanan'], 'tgl' => $d->format('Y-m-d'),
+                'jam' => self::jam($mulai), 'akhir' => self::jam($mulai + $dur),
+                'mulai' => $mulai, 'selesai' => $mulai + $dur, 'durasi' => $dur,
+                'status' => $o['status'], 'bayar' => $o['bayar'],
+            ];
+        }
+        usort($rows, fn($a, $b) => [$a['tgl'], $a['mulai']] <=> [$b['tgl'], $b['mulai']]);
+        return $rows;
+    }
+
     /** Konfigurasi kalender; min_durasi = durasi layanan tersingkat (dasar penentuan "hari penuh"). */
     public static function config(array $db): array
     {

@@ -108,14 +108,12 @@ final class PublikStatusApi
     /* ---------- gambar ---------- */
     private static function berkas(string $kode, string $fid): never
     {
-        $db = Db::read(['pemesanan', 'file_foto']);
-        $i = self::cari($db, $kode);
+        $order = Db::findPemesananByKode($kode);
         $g = null;
-        if ($i !== null) {
-            $o = $db['pemesanan'][$i];
-            foreach ($db['file_foto'] ?? [] as $x)
-                if ($x['id'] === $fid && $x['pemesanan_id'] === $o['id']) { $g = $x; break; }
-            if ($g && $g['jenis'] === 'hasil' && !self::tertutup($o)) $g = null;
+        if ($order !== null) {
+            foreach (Db::fileFotoForOrder($order['id']) as $x)
+                if ($x['id'] === $fid) { $g = $x; break; }
+            if ($g && $g['jenis'] === 'hasil' && !self::tertutup($order)) $g = null;
         }
         $path = $g ? FileFotoApi::dir() . '/' . basename($g['file']) : '';
         $info = ($path !== '' && is_file($path)) ? @getimagesize($path) : false;
@@ -174,7 +172,7 @@ final class PublikStatusApi
             Auth::hit($db, $key, self::MAKS_UNGGAH);
             return [201, ['ok' => true, 'data' => ['id' => $g['id'], 'nama' => $nama, 'ukuran' => $ukuran,
                 'url' => "/api/publik/pemesanan/{$o['kode']}/file/{$g['id']}/berkas"]]];
-        });
+        }, ['pemesanan', 'file_foto', 'auth_limit']);
         out($c, $body);
     }
 
@@ -208,7 +206,7 @@ final class PublikStatusApi
 
             Auth::hit($db, $key, self::MAKS_UNGGAH);
             return [200, ['ok' => true]];
-        });
+        }, ['pemesanan', 'file_foto', 'auth_limit']);
         if ($c < 400) FileFotoApi::hapusFile($file);
         out($c, $body);
     }

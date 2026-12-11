@@ -91,10 +91,9 @@ final class FileFotoApi
     /* ---------- baca ---------- */
     private static function index(string $pid): never
     {
-        $db = Db::read(['pemesanan', 'file_foto']);
-        $i = findIdx($db['pemesanan'], $pid);
-        if ($i === null) out(404, ['error' => 'Pemesanan tidak ditemukan.']);
-        $o = $db['pemesanan'][$i];
+        $o = Db::findPemesananById($pid);
+        if ($o === null) out(404, ['error' => 'Pemesanan tidak ditemukan.']);
+        $db = ['file_foto' => Db::fileFotoForOrder($pid)];
         out(200, ['data' => [
             'pemesanan' => ['id' => $o['id'], 'kode' => $o['kode'], 'nama' => $o['nama'], 'layanan' => $o['layanan'], 'status' => $o['status']],
             'bisa_ubah' => self::boleh($o),
@@ -107,9 +106,9 @@ final class FileFotoApi
     /** Gambar hanya bisa dilihat/diunduh lewat endpoint ini (wajib login, sudah dijaga router). */
     private static function berkas(string $pid, string $fid): never
     {
-        $db = Db::read(['pemesanan', 'file_foto']);
+        $order = Db::findPemesananById($pid);
         $g = null;
-        foreach ($db['file_foto'] ?? [] as $x) if ($x['id'] === $fid && $x['pemesanan_id'] === $pid) { $g = $x; break; }
+        foreach (Db::fileFotoForOrder($pid) as $x) if ($x['id'] === $fid) { $g = $x; break; }
         $path = $g ? self::dir() . '/' . basename($g['file']) : '';
         $info = ($path !== '' && is_file($path)) ? @getimagesize($path) : false;
         if (!$info) out(404, ['error' => 'File tidak ditemukan.']);
@@ -119,8 +118,7 @@ final class FileFotoApi
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store');
         if (qs('unduh') === '1') {
-            $i = findIdx($db['pemesanan'], $pid);
-            $kode = preg_replace('/[^A-Za-z0-9_-]/', '', $i === null ? 'foto' : $db['pemesanan'][$i]['kode']);
+            $kode = preg_replace('/[^A-Za-z0-9_-]/', '', $order['kode'] ?? 'foto');
             header('Content-Disposition: attachment; filename="' . $kode . '-' . $g['jenis'] . '-' . ($g['urutan'] + 1) . '.' . (IMG[$info['mime']] ?? 'jpg') . '"');
         }
         readfile($path);
@@ -160,7 +158,7 @@ final class FileFotoApi
                   'caption' => '', 'ket' => $ket, 'urutan' => $n, 'dibuat' => nowIso(), 'pegawai' => $aktor];
             $db['file_foto'][] = $g;
             return [201, ['ok' => true, 'data' => self::row($pid, $g)]];
-        });
+        }, ['pemesanan', 'file_foto']);
         out($c, $body);
     }
 
@@ -181,7 +179,7 @@ final class FileFotoApi
 
             if ($cap !== null) $db['file_foto'][$gi]['caption'] = V::str($cap);
             return [200, ['ok' => true, 'data' => self::row($pid, $db['file_foto'][$gi])]];
-        });
+        }, ['pemesanan', 'file_foto']);
         out($c, $body);
     }
 
@@ -200,7 +198,7 @@ final class FileFotoApi
             array_splice($db['file_foto'], $gi, 1);
             self::norm($db, $pid, 'hasil');
             return [200, ['ok' => true]];
-        });
+        }, ['pemesanan', 'file_foto']);
         if ($c < 400) self::hapusFile($file);
         out($c, $body);
     }
@@ -227,7 +225,7 @@ final class FileFotoApi
             }
             self::norm($db, $pid, $jenis);
             return [200, ['ok' => true]];
-        });
+        }, ['pemesanan', 'file_foto']);
         out($c, $body);
     }
 }

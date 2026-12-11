@@ -1,4 +1,6 @@
 let trx = [];
+let trxStats = { lunas: 0, menunggu_verifikasi: 0, transfer: 0, langsung: 0, ditolak: 0, tanpa_bukti: 0 };
+let totalPages = 1;
 let q = '', fStatus = 'semua', fMetode = 'semua', sort = 'default', page = 1, actId = null;
 const PER = 10;
 
@@ -11,7 +13,14 @@ async function api(url, opt = {}) {
 const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 const toTrx = o => ({ ...o, ci: hue(o.id), waktu: o.waktu ? new Date(o.waktu) : null });
 async function loadTrx() {
-  try { trx = (await api('/api/transaksi')).data.map(toTrx); }
+  try {
+    const params = new URLSearchParams({ q, status: fStatus, metode: fMetode, sort, page: String(page), per: String(PER) });
+    const result = await api('/api/transaksi?' + params);
+    trx = result.data.map(toTrx);
+    trxStats = result.stats;
+    page = result.pagination.page;
+    totalPages = result.pagination.pages;
+  }
   catch (e) { toast('Gagal memuat transaksi: ' + e.message); }
   refresh();
 }
@@ -40,11 +49,10 @@ function renderStats() {
         <div class="text-3xl font-bold leading-tight">${title}</div><div class="text-sm mt-1">${sub}</div></div>
       <div class="bg-[#FFE600] px-4 py-2 flex justify-between gap-2 text-xs font-medium"><span>${l}</span><span class="text-right">${r}</span></div>
     </div>`;
-  const n = f => trx.filter(f).length;
   $('stats').innerHTML =
-    sc('fa-solid fa-user-check', `${n(o => o.status === 'Lunas')} Pemesanan`, 'Total Pemesanan Lunas', 'Pembayaran<br>Menunggu Verifikasi', `${n(o => o.status === 'Menunggu Verifikasi')} Pemesanan`) +
-    sc('fa-solid fa-money-bill-transfer', `${n(o => o.metode === 'Transfer')} Pemesanan`, 'Total Pembayaran Metode Transfer', 'Pemesanan<br>Metode Langsung', `${n(o => o.metode === 'Langsung')} Pemesanan`) +
-    sc('fa-solid fa-ban', `${n(o => o.status === 'Ditolak')} Pemesanan`, 'Total Pemesanan Ditolak', 'Total Pemesanan Tidak<br>Upload Bukti', `${n(o => o.bukti === 'Belum Ada')} Pemesanan`);
+    sc('fa-solid fa-user-check', `${trxStats.lunas} Pemesanan`, 'Total Pemesanan Lunas', 'Pembayaran<br>Menunggu Verifikasi', `${trxStats.menunggu_verifikasi} Pemesanan`) +
+    sc('fa-solid fa-money-bill-transfer', `${trxStats.transfer} Pemesanan`, 'Total Pembayaran Metode Transfer', 'Pemesanan<br>Metode Langsung', `${trxStats.langsung} Pemesanan`) +
+    sc('fa-solid fa-ban', `${trxStats.ditolak} Pemesanan`, 'Total Pemesanan Ditolak', 'Total Pemesanan Tidak<br>Upload Bukti', `${trxStats.tanpa_bukti} Pemesanan`);
 }
 
 /* ====== TABEL ====== */
@@ -56,14 +64,9 @@ function renderHead() {
     <div class="flex items-center"><button type="button" onclick="cycleSort()" title="${tip}" class="w-8 h-8 flex items-center justify-center rounded-md hover:bg-white/20 ${sort === 'default' ? '' : 'bg-white/20'}"><i class="fa-solid ${ico}"></i></button><span class="flex-1">Pelanggan</span></div>
     <div>Kode</div><div>Layanan</div><div>Metode</div><div>Jumlah</div><div>Status</div><div>Bukti</div><div>Aksi</div><div>Pegawai</div>`;
 }
-function cycleSort() { sort = sort === 'az' ? 'za' : 'az'; renderTable(); }
+function cycleSort() { sort = sort === 'az' ? 'za' : 'az'; page = 1; loadTrx(); }
 function filtered() {
-  const term = q.trim().toLowerCase(), digits = term.replace(/\D/g, '');
-  const rows = trx.filter(o =>
-    (fStatus === 'semua' || o.status === fStatus) && (fMetode === 'semua' || o.metode === fMetode) &&
-    (!term || o.nama.toLowerCase().includes(term) || o.kode.toLowerCase().includes(term) || (digits && o.nomor.includes(digits))));
-  if (sort !== 'default') rows.sort((a, b) => a.nama.localeCompare(b.nama, 'id') * (sort === 'az' ? 1 : -1));
-  return rows;
+  return trx;
 }
 const pill = (txt, bg) => `<span class="inline-block text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap" style="background:${bg}">${esc(txt)}</span>`;
 function buktiCell(o) {
@@ -96,23 +99,23 @@ function row(o) {
 }
 function renderTable() {
   renderHead();
-  const all = filtered(), pages = Math.max(1, Math.ceil(all.length / PER));
-  page = Math.min(Math.max(page, 1), pages);
-  $('rows').innerHTML = all.length ? all.slice((page - 1) * PER, page * PER).map(row).join('')
+  const rows = filtered();
+  $('rows').innerHTML = rows.length ? rows.map(row).join('')
     : '<p class="text-sm text-gray-500 text-center py-10">Tidak ada transaksi yang cocok.</p>';
-  renderPager(pages);
+  renderPager(totalPages);
 }
 function renderPager(pages) {
   const nav = 'w-9 h-9 rounded-full bg-white text-black border border-gray-200 flex items-center justify-center shadow-md disabled:opacity-40 disabled:cursor-not-allowed';
   let nums = '';
-  for (let i = 1; i <= pages; i++)
+  const first = Math.max(1, page - 2), last = Math.min(pages, page + 2);
+  for (let i = first; i <= last; i++)
     nums += `<button type="button" onclick="goPage(${i})" class="w-7 h-7 rounded-full text-sm font-bold ${i === page ? 'bg-[#FFE600]' : ''} text-black">${i}</button>`;
   $('pager').innerHTML = `
     <button type="button" class="${nav}" ${page <= 1 ? 'disabled' : ''} onclick="goPage(${page - 1})" title="Sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
     <div class="bg-white border border-gray-200 rounded-full px-1.5 py-1 flex items-center gap-1 shadow-md">${nums}</div>
     <button type="button" class="${nav}" ${page >= pages ? 'disabled' : ''} onclick="goPage(${page + 1})" title="Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>`;
 }
-function goPage(p) { page = p; renderTable(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function goPage(p) { page = p; loadTrx(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function refresh() { renderStats(); renderTable(); }
 
 /* ====== BUKTI PEMBAYARAN ====== */

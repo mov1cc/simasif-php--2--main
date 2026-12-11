@@ -34,13 +34,12 @@ final class PublikPemesananApi
         $dari = qs('dari'); $sampai = qs('sampai');
         if ($err = Jadwal::validate($dari, $sampai)) out(422, ['errors' => $err]);
 
-        $db = Db::read(['pemesanan', 'layanan']);
         $data = array_map(fn($r) => [
             'tanggal' => $r['tgl'], 'mulai' => $r['jam'], 'selesai' => $r['akhir'],
             'nama' => self::namaDepan($r['nama']),                 // privasi: hanya nama depan
             'layanan' => $r['layanan'],
             'status' => $r['status'] === 'Selesai' ? 'selesai' : ($r['bayar'] === 'Lunas' ? 'dibayar' : 'menunggu'),
-        ], Jadwal::rows($db, $dari, $sampai));
+        ], Jadwal::rowsFromDatabase($dari, $sampai));
 
         header('Cache-Control: no-store');
         out(200, ['data' => $data]);
@@ -173,7 +172,7 @@ final class PublikPemesananApi
 
             Auth::hit($db, $key, self::MAKS_PESAN);
             return [201, ['ok' => true, 'data' => ['kode' => $row['kode'], 'total' => $total]]];
-        });
+        }, ['layanan', 'addon', 'pelanggan', 'pemesanan', 'auth_limit']);
         out($c, $body);
     }
 
@@ -336,20 +335,24 @@ private static function cekKode(string $kode): never
     $key = 'pk:' . hash('sha256', Auth::ip());
     header('Cache-Control: no-store');
 
-    $db = Db::read(['auth_limit', 'pemesanan', 'layanan', 'file_foto']);
+    $db = Db::read(['auth_limit', 'layanan']);
     $wait = Auth::locked($db, $key);
     if ($wait > 0)
         out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
 
-    foreach ($db['pemesanan'] as $o)
-    if (strtoupper($o['kode']) === $kode) out(200, ['data' => PublikStatusApi::detail($db, $o)]);
+    $order = Db::findPemesananByKode($kode);
+    if ($order !== null) {
+        $db['pemesanan'] = [$order];
+        $db['file_foto'] = Db::fileFotoForOrder($order['id']);
+        out(200, ['data' => PublikStatusApi::detail($db, $order)]);
+    }
 
     // tidak ketemu: catat percobaan gagal (harus return <400 agar Db::write menyimpan)
     Db::write(function (array &$db) use ($key) {
         Auth::prune($db);
         Auth::hit($db, $key, self::MAKS_GAGAL);
         return [200, []];
-    });
+    }, ['auth_limit']);
     out(404, ['error' => 'Kode pemesanan tidak ditemukan.']);
 }
 }

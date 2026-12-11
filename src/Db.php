@@ -9,15 +9,15 @@ require_once __DIR__ . '/DbConfig.php';
  * seluruh endpoint, validator, dan halaman tidak perlu diubah.
  *
  * Strategi konsistensi (pengganti flock):
- *   - Db::write($fn) membuka transaksi, membaca snapshot ke array,
- *     menjalankan callback (mutasi lokal), lalu jika status < 400
- *     menyinkronkan array ke DB dan COMMIT. Kalau status >= 400,
- *     transaksi di-ROLLBACK sehingga DB tidak berubah.
+ *   - Db::write($fn, $tables) membuka transaksi dan membaca tabel yang
+ *     disebutkan (default: seluruh snapshot), menjalankan callback,
+ *     lalu menyinkronkan diff dan COMMIT bila status < 400.
+ *     Kalau status >= 400, transaksi di-ROLLBACK.
  *   - Pembacaan biasa (Db::read()) tidak menahan transaksi.
  *
  * Strategi penulisan (snapshot diff):
- *   Db::write() menggunakan advisory transaction lock sebelum
- *   membaca snapshot agar penulis tidak saling menimpa perubahan.
+ *   Db::write() menggunakan advisory transaction lock sebelum membaca
+ *   data agar penulis tidak saling menimpa perubahan.
  *   Setelah callback, hanya baris yang berubah, ditambahkan,
  *   atau dihapus yang disinkronkan ke PostgreSQL.
  *   replaceAll() tetap tersedia untuk penggantian seluruh data.
@@ -70,6 +70,81 @@ final class Db
         }
         return self::$pdo;
     }
+
+    /** @return array<int,array<string,mixed>> */
+    public static function fetchRows(string $sql, array $params = []): array
+    {
+        $st = self::pdo()->prepare($sql);
+        $st->execute($params);
+        return $st->fetchAll();
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public static function dashboardOrders(): array
+    {
+        $rows = self::fetchRows(
+            'SELECT id, kode, nama, layanan_id, layanan, jadwal, status, bayar, dibuat, pelanggan_id,
+                metode, bukti_file, bayar_waktu, total, history FROM pemesanan ORDER BY dibuat ASC, id ASC'
+        );
+        foreach ($rows as &$row) {
+            $row['total'] = (int) $row['total'];
+            $row['history'] = is_string($row['history']) ? (json_decode($row['history'], true) ?: []) : ($row['history'] ?? []);
+        }
+        unset($row);
+        return $rows;
+    }
+
+    public static function findPemesananById(string $id): ?array
+    {
+        return self::findPemesanan('id', $id);
+    }
+
+    public static function findPemesananByKode(string $kode): ?array
+    {
+        return self::findPemesanan('kode', $kode);
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public static function fileFotoForOrder(string $orderId): array
+    {
+        $rows = self::fetchRows(
+            'SELECT id, pemesanan_id, jenis, file, caption, ket, urutan, dibuat, pegawai, nama_asli, ukuran
+             FROM file_foto WHERE pemesanan_id = :id ORDER BY jenis ASC, urutan ASC, id ASC',
+            [':id' => $orderId]
+        );
+        foreach ($rows as &$row) {
+            $row['urutan'] = (int) $row['urutan'];
+            $row['ukuran'] = $row['ukuran'] !== null ? (int) $row['ukuran'] : null;
+        }
+        unset($row);
+        return $rows;
+    }
+
+    private static function findPemesanan(string $column, string $value): ?array
+    {
+        if (!in_array($column, ['id', 'kode'], true)) throw new \InvalidArgumentException('Kolom pencarian tidak valid.');
+        $rows = self::fetchRows("SELECT * FROM pemesanan WHERE $column = :value LIMIT 1", [':value' => $value]);
+        return $rows ? self::mapPemesanan($rows[0]) : null;
+    }
+
+    private static function mapPemesanan(array $r): array
+    {
+        return [
+            'id' => $r['id'], 'kode' => $r['kode'], 'status' => $r['status'], 'bayar' => $r['bayar'],
+            'dibuat' => $r['dibuat'], 'pelanggan_id' => $r['pelanggan_id'], 'nama' => $r['nama'], 'nomor' => $r['nomor'],
+            'layanan_id' => $r['layanan_id'], 'layanan' => $r['layanan'], 'jadwal' => $r['jadwal'],
+            'durasi_menit' => (int) $r['durasi_menit'], 'pegawai' => $r['pegawai'], 'catatan_khusus' => $r['catatan_khusus'],
+            'output' => self::jsonb($r['output']), 'output_pilihan' => self::jsonb($r['output_pilihan']),
+            'pilihan_harga' => $r['pilihan_harga'], 'harga_layanan' => (int) $r['harga_layanan'],
+            'jumlah_foto' => $r['jumlah_foto'] !== null ? (int) $r['jumlah_foto'] : null,
+            'addons' => self::jsonb($r['addons']), 'total' => (int) $r['total'], 'metode' => $r['metode'],
+            'bukti_file' => $r['bukti_file'], 'bukti_waktu' => $r['bukti_waktu'],
+            'bayar_referensi' => $r['bayar_referensi'], 'bayar_alasan' => $r['bayar_alasan'],
+            'bayar_waktu' => $r['bayar_waktu'], 'bayar_pegawai' => $r['bayar_pegawai'],
+            'history' => self::jsonb($r['history']),
+        ];
+    }
+
 public static function transaction(callable $fn): mixed
 {
     $pdo = self::pdo();
@@ -195,27 +270,7 @@ public static function transaction(callable $fn): mixed
         }
 
         if (in_array('pemesanan', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM pemesanan ORDER BY dibuat ASC, id ASC') as $r) {
-            $db['pemesanan'][] = [
-                'id' => $r['id'], 'kode' => $r['kode'], 'status' => $r['status'], 'bayar' => $r['bayar'],
-                'dibuat' => $r['dibuat'],
-                'pelanggan_id' => $r['pelanggan_id'], 'nama' => $r['nama'], 'nomor' => $r['nomor'],
-                'layanan_id' => $r['layanan_id'], 'layanan' => $r['layanan'],
-                'jadwal' => $r['jadwal'], 'durasi_menit' => (int) $r['durasi_menit'],
-                'pegawai' => $r['pegawai'], 'catatan_khusus' => $r['catatan_khusus'],
-                'output' => self::jsonb($r['output']),
-                'output_pilihan' => self::jsonb($r['output_pilihan']),
-                'pilihan_harga' => $r['pilihan_harga'],
-                'harga_layanan' => (int) $r['harga_layanan'],
-                'jumlah_foto' => $r['jumlah_foto'] !== null ? (int) $r['jumlah_foto'] : null,
-                'addons' => self::jsonb($r['addons']),
-                'total' => (int) $r['total'],
-                'metode' => $r['metode'],
-                'bukti_file' => $r['bukti_file'], 'bukti_waktu' => $r['bukti_waktu'],
-                'bayar_referensi' => $r['bayar_referensi'],
-                'bayar_alasan' => $r['bayar_alasan'],
-                'bayar_waktu' => $r['bayar_waktu'], 'bayar_pegawai' => $r['bayar_pegawai'],
-                'history' => self::jsonb($r['history']),
-            ];
+            $db['pemesanan'][] = self::mapPemesanan($r);
         }
 
         if (in_array('file_foto', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM file_foto ORDER BY pemesanan_id ASC, jenis ASC, urutan ASC, id ASC') as $r) {
@@ -314,14 +369,16 @@ private static function index(string $table, array $rows): array
      * ========================================================= */
 
     /**
-     * Jalankan $fn(array &$db): array{0:int,1:array} di bawah transaksi.
+    * Jalankan $fn(array &$db): array{0:int,1:array} di bawah transaksi.
      * Mutasi hanya disimpan bila status < 400. Mengembalikan [status, body].
      *
      * @param callable(array<string,mixed>): array{0:int,1:array} $fn
+    * @param array<int,string>|null $tables tabel yang dibaca dan disinkronkan; null = semua tabel
      * @return array{0:int,1:array}
      */
-    public static function write(callable $fn): array
+    public static function write(callable $fn, ?array $tables = null): array
 {
+    if ($tables !== null) $tables = array_values(array_unique($tables));
     self::$cache = null;
     self::$partialCache = [];
     $pdo = self::pdo();
@@ -334,13 +391,13 @@ private static function index(string $table, array $rows): array
         self::$cache = null;
         self::$partialCache = [];
 
-        $before = self::read();
+        $before = self::read($tables);
         $db = $before;
 
         [$code, $body] = $fn($db);
 
         if ($code < 400) {
-            self::syncDiff($pdo, $before, $db);
+            self::syncDiff($pdo, $before, $db, $tables);
             $pdo->commit();
         } else {
             $pdo->rollBack();
@@ -631,12 +688,13 @@ $stmt->execute($params);
         return $v ? 'true' : 'false';
     }
 
-    private static function syncDiff(PDO $pdo, array $before, array $after): void
+    private static function syncDiff(PDO $pdo, array $before, array $after, ?array $tables = null): void
 {
     $after += self::EMPTY;
+    $tables ??= array_keys(self::EMPTY);
 
     // Hapus data dari tabel anak terlebih dahulu.
-    foreach (array_reverse(self::ORDER) as $t) {
+    foreach (array_reverse(array_values(array_intersect(self::ORDER, $tables))) as $t) {
         $gone = array_diff_key(
             self::index($t, $before[$t] ?? []),
             self::index($t, $after[$t] ?? [])
@@ -666,7 +724,7 @@ $stmt->execute($params);
     ];
 
     // Tambahkan atau perbarui data yang berubah.
-    foreach (self::ORDER as $t) {
+    foreach (array_values(array_intersect(self::ORDER, $tables)) as $t) {
         $old = self::index($t, $before[$t] ?? []);
         $changed = [];
 

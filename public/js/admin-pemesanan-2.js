@@ -3,12 +3,18 @@
 const ROUTES = { detail: 'DetailPemesanan.html' };
 
 let orders = [];
+let orderStats = { total: 0, selesai: 0, lunas: 0, menunggu_pembayaran: 0, hari_ini: 0, minggu_ini: 0 };
+let totalPages = 1;
 const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 async function loadOrders() {
   try {
-    const res = await fetch('/api/pemesanan'), d = await res.json();
+    const params = new URLSearchParams({ q, status: stat, bayar: pay, tanggal: dateStr, sort, page: String(page), per: String(PER) });
+    const res = await fetch('/api/pemesanan?' + params), d = await res.json();
     if (!res.ok) throw new Error(d.error || 'HTTP ' + res.status);
     orders = d.data.map(o => ({ ...o, jadwal: new Date(o.jadwal), ci: hue(o.id) }));
+    orderStats = d.stats;
+    page = d.pagination.page;
+    totalPages = d.pagination.pages;
   } catch (e) { toast('Gagal memuat pemesanan: ' + e.message); }
   renderStats(); renderTable();
 }
@@ -50,14 +56,14 @@ function renderStats() {
       <div class="bg-[#FFE600] px-4 py-2 flex justify-between gap-2 text-xs font-medium"><span>${l}</span><span class="text-right">${r}</span></div>
     </div>`;
   const dayMs = 86400000, ws = new Date(TODAY); ws.setDate(ws.getDate() - ((TODAY.getDay() + 6) % 7));   // awal minggu (Senin)
-  const selesai = orders.filter(o => o.status === 'Selesai').length;
-  const verif = orders.filter(o => o.bayar === 'Lunas').length;   // pembayaran sudah diverifikasi (lunas)
-  const hariIni = orders.filter(o => ymd(o.jadwal) === ymd(TODAY)).length;
-  const mingguIni = orders.filter(o => o.jadwal >= ws && o.jadwal < new Date(ws.getTime() + 7 * dayMs)).length;
-  const menunggu = orders.filter(o => o.status === 'Menunggu Pembayaran').length;
+  const selesai = orderStats.selesai;
+  const verif = orderStats.lunas;
+  const hariIni = orderStats.hari_ini;
+  const mingguIni = orderStats.minggu_ini;
+  const menunggu = orderStats.menunggu_pembayaran;
   const badge = '<span class="relative inline-block"><i class="fa-solid fa-certificate"></i><i class="fa-solid fa-check text-white absolute inset-0 flex items-center justify-center text-[10px]"></i></span>';
   $('stats').innerHTML =
-    sc('<i class="fa-solid fa-check-double"></i>', `${selesai} Pemesanan`, 'Total Pemesanan Selesai', 'Total Pemesanan', `${orders.length} Pemesanan`) +
+    sc('<i class="fa-solid fa-check-double"></i>', `${selesai} Pemesanan`, 'Total Pemesanan Selesai', 'Total Pemesanan', `${orderStats.total} Pemesanan`) +
     sc(badge, `${verif} Pemesanan`, 'Total Pemesanan Pembayaran Diverifikasi', 'Pesanan Menunggu Pembayaran', `${menunggu} Pemesanan`) +
     sc('<i class="fa-regular fa-calendar-check"></i>', `${hariIni} Pemesanan`, 'Total Pemesanan Hari Ini', 'Total Pemesanan Minggu Ini', `${mingguIni} Pemesanan`);
 }
@@ -65,7 +71,7 @@ function renderStats() {
 /* ====== FILTER & TABEL ====== */
 $('statusF').innerHTML = '<option value="semua">Semua Status</option>' + Object.keys(STATUS).map(s => `<option>${s}</option>`).join('');
 $('payF').innerHTML = '<option value="semua">Semua Pembayaran</option>' + Object.keys(BAYAR).map(s => `<option>${s}</option>`).join('');
-function setDate(v) { dateStr = v; $('dateText').textContent = v ? v.split('-').reverse().map((x, i) => i === 2 ? x.slice(2) : x).join('/') : 'DD/MM/YY'; $('dateClear').classList.toggle('hidden', !v); page = 1; renderTable(); }
+function setDate(v) { dateStr = v; $('dateText').textContent = v ? v.split('-').reverse().map((x, i) => i === 2 ? x.slice(2) : x).join('/') : 'DD/MM/YY'; $('dateClear').classList.toggle('hidden', !v); page = 1; loadOrders(); }
 function clearDate() { $('dateF').value = ''; setDate(''); }
 
 const COLS = 'grid grid-cols-[2.4fr_1.2fr_1.1fr_1.7fr_1.5fr_1fr_1fr] items-center gap-2';
@@ -76,24 +82,10 @@ function renderHead() {
     <div class="flex items-center"><button type="button" onclick="cycleSort()" title="${tip}" class="w-8 h-8 flex items-center justify-center rounded-md hover:bg-white/20 ${sort === 'default' ? '' : 'bg-white/20'}"><i class="fa-solid ${ico}"></i></button><span class="flex-1">Pelanggan</span></div>
     <div>Kode</div><div>Jadwal</div><div>Status</div><div>Pembayaran</div><div>Total</div><div>Aksi</div>`;
 }
-function cycleSort() { sort = sort === 'az' ? 'za' : 'az'; renderTable(); }   // dua kondisi: A-Z dan Z-A (urutan awal = urutan data)
+function cycleSort() { sort = sort === 'az' ? 'za' : 'az'; page = 1; loadOrders(); }   // dua kondisi: A-Z dan Z-A (urutan awal = urutan data)
 
 function filtered() {
-  const term = q.trim().toLowerCase(), digits = term.replace(/\D/g, '');
-  const isPhone = digits && /^[\d\s+\-()]+$/.test(term);   // hanya angka = cari nomor telepon
-
-  // jika kode diketik lengkap, tampilkan hanya pemesanan dengan kode itu
-  const exact = term && orders.filter(o => o.kode.toLowerCase() === term);
-  const base = exact && exact.length ? exact : orders.filter(o =>
-    !term || o.nama.toLowerCase().includes(term) || o.kode.toLowerCase().includes(term) || (isPhone && o.nomor.includes(digits)));
-
-  const rows = base.filter(o =>
-    (stat === 'semua' || o.status === stat) &&
-    (pay === 'semua' || o.bayar === pay) &&
-    (!dateStr || ymd(o.jadwal) === dateStr));
-
-  if (sort !== 'default') rows.sort((a, b) => a.nama.localeCompare(b.nama, 'id') * (sort === 'az' ? 1 : -1));
-  return rows;
+  return orders;
 }
 
 const pill = (txt, bg) => `<span class="inline-block text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap" style="background:${bg}">${esc(txt)}</span>`;
@@ -112,23 +104,23 @@ function row(o) {
 }
 function renderTable() {
   renderHead();
-  const all = filtered(), pages = Math.max(1, Math.ceil(all.length / PER));
-  page = Math.min(Math.max(page, 1), pages);
-  $('rows').innerHTML = all.length ? all.slice((page - 1) * PER, page * PER).map(row).join('')
+  const rows = filtered();
+  $('rows').innerHTML = rows.length ? rows.map(row).join('')
     : '<p class="text-sm text-gray-500 text-center py-10">Tidak ada pemesanan yang cocok.</p>';
-  renderPager(pages);
+  renderPager(totalPages);
 }
 function renderPager(pages) {
   const nav = 'w-9 h-9 rounded-full bg-white text-black border border-gray-200 flex items-center justify-center shadow-md disabled:opacity-40 disabled:cursor-not-allowed';
   let nums = '';
-  for (let i = 1; i <= pages; i++)
+  const first = Math.max(1, page - 2), last = Math.min(pages, page + 2);
+  for (let i = first; i <= last; i++)
     nums += `<button type="button" onclick="goPage(${i})" class="w-7 h-7 rounded-full text-sm font-bold ${i === page ? 'bg-[#FFE600]' : ''} text-black">${i}</button>`;
   $('pager').innerHTML = `
     <button type="button" class="${nav}" ${page <= 1 ? 'disabled' : ''} onclick="goPage(${page - 1})" title="Sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
     <div class="bg-white border border-gray-200 rounded-full px-1.5 py-1 flex items-center gap-1 shadow-md">${nums}</div>
     <button type="button" class="${nav}" ${page >= pages ? 'disabled' : ''} onclick="goPage(${page + 1})" title="Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>`;
 }
-function goPage(p) { page = p; renderTable(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function goPage(p) { page = p; loadOrders(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
 /* ====== SIDEBAR ====== */
 

@@ -60,7 +60,7 @@ final class AuthApi
                     $db['users'][$i]['password_hash'] = password_hash($pw, PASSWORD_DEFAULT);
             }
             return [200, []];
-        });
+        }, ['users', 'auth_limit']);
 
         if (!$ok) {
     AuditLog::record(

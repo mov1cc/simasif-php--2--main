@@ -36,6 +36,7 @@ final class LaporanPendapatan
     {
         if (!empty($o['bayar_waktu'])) return [$o['bayar_waktu'], $o['bayar_pegawai'] ?: '-'];
         if (($o['bayar'] ?? '') === 'Lunas') {            // data lama: ambil dari riwayat
+            if (is_string($o['history'] ?? null)) $o['history'] = json_decode($o['history'], true) ?: [];
             foreach ($o['history'] ?? [] as $h)
                 if (($h['status'] ?? '') === 'Pembayaran Diverifikasi') return [$h['waktu'], $h['aktor'] ?? '-'];
             return [$o['dibuat'], '-'];
@@ -43,7 +44,7 @@ final class LaporanPendapatan
         return null;
     }
 
-    public static function data(array $db, string $dari, string $sampai, string $status): array
+    public static function data(array $db, string $dari, string $sampai, string $status, ?int $menunggu = null): array
     {
         $tz = new DateTimeZone('Asia/Jakarta');
         $tgl = fn(string $iso): string => (new DateTimeImmutable($iso))->setTimezone($tz)->format('Y-m-d');
@@ -96,7 +97,7 @@ final class LaporanPendapatan
             'periode' => ['dari' => $dari, 'sampai' => $sampai, 'status' => $semua ? 'semua' : $status],
             'stats' => [
                 'lunas' => $n,
-                'menunggu_verifikasi' => count(array_filter($db['pemesanan'], fn($o) => ($o['bayar'] ?? '') === 'Menunggu Verifikasi')),
+                'menunggu_verifikasi' => $menunggu ?? count(array_filter($db['pemesanan'], fn($o) => ($o['bayar'] ?? '') === 'Menunggu Verifikasi')),
                 'total_pendapatan' => $total,
                 'rata_rata' => $n ? (int) round($total / $n) : 0,
                 'terendah' => $n ? min($jumlah) : 0,
@@ -107,5 +108,32 @@ final class LaporanPendapatan
             'per_hari' => $perHari,
             'data' => $rows,
         ];
+    }
+
+    public static function fromDatabase(string $dari, string $sampai, string $status): array
+    {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $awal = new DateTimeImmutable($dari . ' 00:00:00', $tz);
+        $akhir = (new DateTimeImmutable($sampai . ' 00:00:00', $tz))->modify('+1 day');
+        $waktu = "COALESCE(NULLIF(bayar_waktu, '')::timestamptz, CASE WHEN bayar = 'Lunas' THEN fn_waktu_bayar(bayar_waktu, history, dibuat) END)";
+        $where = [
+            "bayar IN ('Lunas', 'Ditolak')",
+            "$waktu >= CAST(:awal AS timestamptz)",
+            "$waktu < CAST(:akhir AS timestamptz)",
+        ];
+        $params = [':awal' => $awal->format('c'), ':akhir' => $akhir->format('c')];
+        if ($status !== '' && $status !== 'semua') {
+            $where[] = 'bayar = :status';
+            $params[':status'] = $status;
+        }
+        $records = Db::fetchRows(
+            'SELECT id, bayar, bayar_waktu, bayar_pegawai, bukti_file, dibuat, kode, nama, layanan, metode, total,
+                    CASE WHEN COALESCE(bayar_waktu, \'\') = \'\' AND bayar = \'Lunas\' THEN history ELSE \'[]\'::jsonb END AS history
+             FROM pemesanan WHERE ' . implode(' AND ', $where),
+            $params
+        );
+        $menunggu = (int) (Db::fetchRows("SELECT COUNT(*) AS jumlah FROM pemesanan WHERE bayar = 'Menunggu Verifikasi'")[0]['jumlah'] ?? 0);
+        $db = ['pemesanan' => $records, 'layanan' => Db::read(['layanan'])['layanan']];
+        return self::data($db, $dari, $sampai, $status, $menunggu);
     }
 }

@@ -68,7 +68,7 @@ final class ProfilApi
             Auth::prune($db);
             Auth::hit($db, $key, self::MAKS_GAGAL);
             return [200, []];
-        });
+        }, ['auth_limit']);
         out(422, ['errors' => ['password_saat_ini' => 'Password saat ini salah.']]);
     }
 
@@ -117,7 +117,7 @@ final class ProfilApi
             }
             $db['users'][$i] = $row;
             return [200, ['ok' => true, 'data' => self::view($row)]];
-        });
+        }, ['users', 'auth_limit']);
 
         if ($c < 400 && $emailBaru) self::segarkanSesi($now);
 
@@ -148,7 +148,7 @@ final class ProfilApi
             $db['users'][$i]['pw_changed'] = $now;
             unset($db['auth_limit'][$key]);
             return [200, ['ok' => true]];
-        });
+        }, ['users', 'auth_limit']);
 
         if ($c < 400) self::segarkanSesi($now);
         AuditLog::ok($c, 'User', 'Ganti password', ['id' => $u['id']],

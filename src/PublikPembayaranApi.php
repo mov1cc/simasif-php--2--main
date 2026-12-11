@@ -46,21 +46,19 @@ final class PublikPembayaranApi
     {
         header('Cache-Control: no-store');
         $key = 'pk:' . hash('sha256', Auth::ip());
-        $db = Db::read(['pemesanan', 'auth_limit']);
+        $db = Db::read(['auth_limit', 'layanan']);
         $wait = Auth::locked($db, $key);
         if ($wait > 0) out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
 
-        $i = self::cari($db, $kode);
-        if ($i === null) {
+        $o = Db::findPemesananByKode($kode);
+        if ($o === null) {
             Db::write(function (array &$db) use ($key) {
                 Auth::prune($db);
                 Auth::hit($db, $key, self::MAKS_GAGAL);
                 return [200, []];
-            });
+                }, ['auth_limit']);
             out(404, ['error' => 'Kode pemesanan tidak ditemukan.']);
         }
-        $o = $db['pemesanan'][$i];
-
         $li = findIdx($db['layanan'], (string) ($o['layanan_id'] ?? ''));
         $l = $li === null ? null : $db['layanan'][$li];
         $fq = !empty($o['jumlah_foto']) ? (int) $o['jumlah_foto'] : null;
@@ -156,7 +154,7 @@ final class PublikPembayaranApi
             $db['pemesanan'][$i] = $o;
             Auth::hit($db, $key, self::MAKS_KIRIM);
             return [200, ['ok' => true, 'data' => ['kode' => $o['kode'], 'bayar' => $o['bayar'], 'metode' => $metode]]];
-        });
+        }, ['pemesanan', 'auth_limit']);
         out($c, $body);
     }
 }

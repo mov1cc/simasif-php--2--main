@@ -59,6 +59,7 @@ final class TransaksiApi
 
     private static function row(array $o): array
     {
+        if (is_string($o['history'] ?? null)) $o['history'] = json_decode($o['history'], true) ?: [];
         [$waktu, $pegawai] = self::aksi($o);
         return [
             'id' => $o['id'], 'kode' => $o['kode'], 'nama' => $o['nama'], 'nomor' => $o['nomor'], 'layanan' => $o['layanan'],
@@ -84,43 +85,78 @@ final class TransaksiApi
     /* ---------- baca ---------- */
     private static function index(): never
     {
-        $db = Db::read(['pemesanan']);
         $term = V::lower(V::str(qs('q')));
         $digits = preg_replace('/\D/', '', $term);
         $phone = $digits !== '' && preg_match('/^[\d\s+\-()]+$/', $term);
         $st = qs('status'); $mt = qs('metode'); $sort = qs('sort');
-
-        $all = array_map([self::class, 'row'], $db['pemesanan']);
-        $rows = array_values(array_filter($all, function ($r) use ($term, $digits, $phone, $st, $mt) {
-            if ($st !== '' && $st !== 'semua' && $r['status'] !== $st) return false;
-            if ($mt !== '' && $mt !== 'semua' && $r['metode'] !== $mt) return false;
-            return $term === '' || str_contains(V::lower($r['nama']), $term) || str_contains(V::lower($r['kode']), $term)
-                || ($phone && str_contains($r['nomor'], $digits));
-        }));
-
-        if ($sort === 'az' || $sort === 'za')
-            usort($rows, fn($a, $b) => strcmp(V::lower($a['nama']), V::lower($b['nama'])) * ($sort === 'az' ? 1 : -1));
-        else   // antrean verifikasi di atas, lalu terbaru
-            usort($rows, fn($a, $b) => [$a['status'] === 'Menunggu Verifikasi' ? 0 : 1, -strtotime($a['dibuat'])]
-                                   <=> [$b['status'] === 'Menunggu Verifikasi' ? 0 : 1, -strtotime($b['dibuat'])]);
-
-        out(200, ['data' => $rows, 'stats' => self::stats($all)]);
+        $page = max(1, ctype_digit(qs('page')) ? (int) qs('page') : 1);
+        $per = min(100, max(1, ctype_digit(qs('per')) ? (int) qs('per') : 10));
+        $where = [];
+        $params = [];
+        if ($term !== '') {
+            $exact = Db::fetchRows('SELECT id FROM pemesanan WHERE kode = :kode LIMIT 1', [':kode' => strtoupper(V::str(qs('q')))]);
+            if ($exact) {
+                $where[] = 'kode = :exact_kode';
+                $params[':exact_kode'] = strtoupper(V::str(qs('q')));
+            } else {
+                $where[] = '(position(:term in lower(nama)) > 0 OR position(:term_kode in lower(kode)) > 0'
+                    . ($phone ? " OR position(:digits in regexp_replace(nomor, '[^0-9]', '', 'g')) > 0" : '') . ')';
+                $params[':term'] = $term;
+                $params[':term_kode'] = $term;
+                if ($phone) $params[':digits'] = $digits;
+            }
+        }
+        if ($st !== '' && $st !== 'semua') { $where[] = 'bayar = :status'; $params[':status'] = $st; }
+        if ($mt !== '' && $mt !== 'semua') {
+            $where[] = "(CASE WHEN metode IN ('Transfer', 'Langsung') THEN metode WHEN COALESCE(bukti_file, '') = '' AND bayar = 'Lunas' THEN 'Langsung' ELSE 'Transfer' END) = :metode";
+            $params[':metode'] = $mt;
+        }
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $count = (int) (Db::fetchRows('SELECT COUNT(*) AS jumlah FROM pemesanan' . $whereSql, $params)[0]['jumlah'] ?? 0);
+        $pages = max(1, (int) ceil($count / $per));
+        $page = min($page, $pages);
+        $offset = ($page - 1) * $per;
+        $order = $sort === 'az' ? 'lower(nama) ASC' : ($sort === 'za' ? 'lower(nama) DESC' : "CASE WHEN bayar = 'Menunggu Verifikasi' THEN 0 ELSE 1 END, dibuat::timestamptz DESC");
+        $records = Db::fetchRows(
+            "SELECT id, kode, nama, nomor, layanan, metode, total, bayar, bukti_file, bayar_waktu, bayar_pegawai,
+                    bayar_alasan, status, dibuat,
+                    CASE WHEN bayar = 'Lunas' AND COALESCE(bayar_waktu, '') = '' THEN history ELSE '[]'::jsonb END AS history
+             FROM pemesanan$whereSql ORDER BY $order LIMIT $per OFFSET $offset",
+            $params
+        );
+        $rows = array_map([self::class, 'row'], $records);
+        $stats = Db::fetchRows(
+            "SELECT COUNT(*) FILTER (WHERE bayar = 'Lunas') AS lunas,
+                    COUNT(*) FILTER (WHERE bayar = 'Menunggu Verifikasi') AS menunggu_verifikasi,
+                    COUNT(*) FILTER (WHERE (CASE WHEN metode IN ('Transfer', 'Langsung') THEN metode
+                        WHEN COALESCE(bukti_file, '') = '' AND bayar = 'Lunas' THEN 'Langsung' ELSE 'Transfer' END) = 'Transfer') AS transfer,
+                    COUNT(*) FILTER (WHERE (CASE WHEN metode IN ('Transfer', 'Langsung') THEN metode
+                        WHEN COALESCE(bukti_file, '') = '' AND bayar = 'Lunas' THEN 'Langsung' ELSE 'Transfer' END) = 'Langsung') AS langsung,
+                    COUNT(*) FILTER (WHERE bayar = 'Ditolak') AS ditolak,
+                    COUNT(*) FILTER (WHERE (CASE WHEN metode IN ('Transfer', 'Langsung') THEN metode
+                        WHEN COALESCE(bukti_file, '') = '' AND bayar = 'Lunas' THEN 'Langsung' ELSE 'Transfer' END) <> 'Langsung'
+                        AND COALESCE(bukti_file, '') = '') AS tanpa_bukti
+             FROM pemesanan"
+        )[0];
+        out(200, [
+            'data' => $rows,
+            'stats' => array_map('intval', $stats),
+            'pagination' => ['page' => $page, 'per' => $per, 'total' => $count, 'pages' => $pages],
+        ]);
     }
 
     private static function show(string $id): never
     {
-        $db = Db::read(['pemesanan']);
-        $i = findIdx($db['pemesanan'], $id);
-        if ($i === null) out(404, ['error' => 'Transaksi tidak ditemukan.']);
-        out(200, ['data' => self::row($db['pemesanan'][$i])]);
+        $order = Db::findPemesananById($id);
+        if ($order === null) out(404, ['error' => 'Transaksi tidak ditemukan.']);
+        out(200, ['data' => self::row($order)]);
     }
 
     /** Bukti disimpan di data/ (tidak publik) dan hanya bisa dilihat lewat endpoint ini (wajib login). */
     private static function bukti(string $id): never
     {
-        $db = Db::read(['pemesanan']);
-        $i = findIdx($db['pemesanan'], $id);
-        $file = $i === null ? '' : (string) ($db['pemesanan'][$i]['bukti_file'] ?? '');
+        $order = Db::findPemesananById($id);
+        $file = $order === null ? '' : (string) ($order['bukti_file'] ?? '');
         $path = $file === '' ? '' : self::dir() . '/' . basename($file);
         $info = ($path !== '' && is_file($path)) ? @getimagesize($path) : false;
         if (!$info) out(404, ['error' => 'Bukti pembayaran tidak ditemukan.']);
@@ -196,7 +232,7 @@ final class TransaksiApi
             self::advanceTo($o, 'Menunggu Pembayaran', $aktor, 'Bukti Pembayaran Diunggah', '');
             $db['pemesanan'][$i] = $o;
             return [200, ['ok' => true, 'data' => self::row($o)]];
-        });
+        }, ['pemesanan']);
         // upload()
 AuditLog::ok($c, 'Pembayaran', 'Unggah bukti pembayaran', [
     'kode_unik' => $body['data']['kode'] ?? null, 'transaksi_id' => $id]);
@@ -228,7 +264,7 @@ AuditLog::ok($c, 'Pembayaran', 'Unggah bukti pembayaran', [
             $o['bayar_alasan'] = ''; $o['bayar_waktu'] = null; $o['bayar_pegawai'] = null;
             $db['pemesanan'][$i] = $o;
             return [200, ['ok' => true, 'data' => self::row($o)]];
-        });
+        }, ['pemesanan']);
         AuditLog::ok($c, 'Pembayaran', 'Ubah metode pembayaran', [
     'metode' => $m, 'kode_unik' => $body['data']['kode'] ?? null, 'transaksi_id' => $id]);
         out($c, $body);
@@ -250,7 +286,7 @@ AuditLog::ok($c, 'Pembayaran', 'Unggah bukti pembayaran', [
             self::advanceTo($o, 'Pembayaran Diverifikasi', $aktor, 'Pemesanan Diperbarui Pegawai', '');
             $db['pemesanan'][$i] = $o;
             return [200, ['ok' => true, 'data' => self::row($o)]];
-        });
+        }, ['pemesanan']);
         // verifikasi()
 AuditLog::ok($c, 'Pembayaran', 'Verifikasi pembayaran (lunas)', [
     'metode' => $body['data']['metode'] ?? null, 'kode_unik' => $body['data']['kode'] ?? null,
@@ -281,7 +317,7 @@ AuditLog::ok($c, 'Pembayaran', 'Verifikasi pembayaran (lunas)', [
                                'teks' => 'Pembayaran Ditolak Pegawai', 'catatan' => $alasan];
             $db['pemesanan'][$i] = $o;   // pelanggan bisa unggah ulang: bisaBayar() masih true
             return [200, ['ok' => true, 'data' => self::row($o)]];
-        });
+        }, ['pemesanan']);
         // tolak()
 AuditLog::ok($c, 'Pembayaran', 'Tolak pembayaran', [
     'metode' => $body['data']['metode'] ?? null, 'kode_unik' => $body['data']['kode'] ?? null,
