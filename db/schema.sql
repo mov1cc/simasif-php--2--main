@@ -1,22 +1,3 @@
--- ============================================================
--- SIMASIF - Skema PostgreSQL
--- Tujuan: migrasi dari data/db.json ke PostgreSQL sebagai DB utama.
---
--- Pemakaian:
---   psql -U postgres -d simasif_flamboyan_studio -f db/schema.sql
---
--- Catatan:
---   * Semua kolom tanggal/waktu disimpan sebagai TEXT ISO 8601
---     (mis. "2026-11-15T17:36:33+07:00") agar identik dengan
---     format yang dipakai pada db.json lama. Tidak ada konversi
---     di sisi aplikasi.
---   * Susunan/array di dalam JSON (harga_pilihan, output,
---     history, addons, dst.) disimpan sebagai JSONB.
---   * ID tetap berupa TEXT dengan prefiks (s..., a..., o... dst.)
---     supaya konsisten dengan format lama.
--- ============================================================
-
--- Tabel utama: layanan
 CREATE TABLE IF NOT EXISTS layanan (
     id                TEXT PRIMARY KEY,
     aktif             BOOLEAN NOT NULL,
@@ -36,7 +17,6 @@ CREATE TABLE IF NOT EXISTS layanan (
     tampil_publik     BOOLEAN NOT NULL
 );
 
--- Tabel add-on (tergantung layanan)
 CREATE TABLE IF NOT EXISTS addon (
     id                TEXT PRIMARY KEY,
     layanan_id        TEXT NOT NULL REFERENCES layanan(id) ON DELETE CASCADE,
@@ -51,7 +31,6 @@ CREATE TABLE IF NOT EXISTS addon (
     durasi            JSONB
 );
 
--- Tabel galeri layanan
 CREATE TABLE IF NOT EXISTS gallery (
     id          TEXT PRIMARY KEY,
     layanan_id  TEXT NOT NULL REFERENCES layanan(id) ON DELETE CASCADE,
@@ -61,7 +40,6 @@ CREATE TABLE IF NOT EXISTS gallery (
     urutan      INTEGER NOT NULL
 );
 
--- Tabel pelanggan
 CREATE TABLE IF NOT EXISTS pelanggan (
     id          TEXT PRIMARY KEY,
     pemesanan   INTEGER NOT NULL DEFAULT 0,
@@ -71,7 +49,6 @@ CREATE TABLE IF NOT EXISTS pelanggan (
     nomor       TEXT NOT NULL
 );
 
--- Tabel akun internal (pegawai/owner)
 CREATE TABLE IF NOT EXISTS users (
     id              TEXT PRIMARY KEY,
     email           TEXT NOT NULL UNIQUE,
@@ -85,7 +62,6 @@ CREATE TABLE IF NOT EXISTS users (
     terakhir_masuk  TEXT
 );
 
--- Tabel pemesanan (snapshot saat pemesanan dibuat)
 CREATE TABLE IF NOT EXISTS pemesanan (
     id               TEXT PRIMARY KEY,
     kode             TEXT NOT NULL UNIQUE,
@@ -133,7 +109,6 @@ CREATE TABLE IF NOT EXISTS file_foto (
     ukuran        INTEGER
 );
 
--- Tabel rate-limit auth (pembatas percobaan login/pemesanan publik)
 CREATE TABLE IF NOT EXISTS auth_limit (
     key   TEXT PRIMARY KEY,
     n     INTEGER NOT NULL DEFAULT 0,
@@ -141,7 +116,6 @@ CREATE TABLE IF NOT EXISTS auth_limit (
     lock  BIGINT NOT NULL DEFAULT 0
 );
 
--- Audit log: append-only, TIDAK ikut snapshot Db::read()/write()
 CREATE TABLE IF NOT EXISTS audit_log (
     id         BIGSERIAL PRIMARY KEY,
     waktu      TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -164,7 +138,6 @@ CREATE TABLE IF NOT EXISTS password_reset (
     ip          TEXT NOT NULL DEFAULT '-'
 );
 
--- ===== Indeks untuk pola akses yang ada di endpoint =====
 CREATE INDEX IF NOT EXISTS idx_addon_layanan       ON addon (layanan_id);
 CREATE INDEX IF NOT EXISTS idx_addon_layanan_order ON addon (layanan_id, urutan);
 CREATE INDEX IF NOT EXISTS idx_gallery_layanan     ON gallery (layanan_id);
@@ -188,9 +161,6 @@ CREATE INDEX IF NOT EXISTS idx_audit_user  ON audit_log (user_nama, waktu DESC);
 CREATE INDEX IF NOT EXISTS idx_pr_user ON password_reset (user_id);
 CREATE INDEX IF NOT EXISTS idx_pr_exp  ON password_reset (expires_at);
 
--- ===== FUNCTION =====
-
--- Total pemesanan = harga layanan + sum(harga * qty) semua add on/item
 CREATE OR REPLACE FUNCTION fn_hitung_total(p_harga_layanan integer, p_addons jsonb)
 RETURNS integer
 LANGUAGE sql IMMUTABLE AS $$
@@ -200,7 +170,6 @@ LANGUAGE sql IMMUTABLE AS $$
     ), 0)::int
 $$;
 
--- Waktu verifikasi pembayaran: bayar_waktu, jika kosong ambil dari riwayat, jika tidak ada pakai waktu dibuat
 CREATE OR REPLACE FUNCTION fn_waktu_bayar(p_bayar_waktu text, p_history jsonb, p_dibuat text)
 RETURNS timestamptz
 LANGUAGE sql STABLE AS $$
@@ -212,7 +181,6 @@ LANGUAGE sql STABLE AS $$
         p_dibuat::timestamptz)
 $$;
 
--- ===== TRIGGER 1: total pemesanan selalu konsisten =====
 CREATE OR REPLACE FUNCTION trg_fn_pemesanan_total() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -225,7 +193,6 @@ CREATE TRIGGER trg_pemesanan_total
     BEFORE INSERT OR UPDATE ON pemesanan
     FOR EACH ROW EXECUTE FUNCTION trg_fn_pemesanan_total();
 
--- ===== TRIGGER 2: audit_log append-only =====
 CREATE OR REPLACE FUNCTION trg_fn_audit_log_tolak() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -237,7 +204,6 @@ CREATE TRIGGER trg_audit_log_append_only
     BEFORE UPDATE OR DELETE ON audit_log
     FOR EACH ROW EXECUTE FUNCTION trg_fn_audit_log_tolak();
 
--- ===== VIEW: pendapatan harian (hanya pembayaran Lunas, hari WIB) =====
 CREATE OR REPLACE VIEW v_pendapatan_harian AS
 SELECT (fn_waktu_bayar(bayar_waktu, history, dibuat) AT TIME ZONE 'Asia/Jakarta')::date AS tgl,
        COUNT(*)::int      AS transaksi,
