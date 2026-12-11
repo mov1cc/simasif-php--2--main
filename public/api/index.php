@@ -362,12 +362,12 @@ if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Aut
 
 /* --- layanan --- */
 if ($p === '/api/layanan') {
-    if ($m === 'GET') { $db = Db::read(); out(200, ['data' => array_map(fn($l) => withCover($db, $l), $db['layanan'])]); }
+    if ($m === 'GET') { $db = Db::read(['layanan', 'gallery']); out(200, ['data' => array_map(fn($l) => withCover($db, $l), $db['layanan'])]); }
     if ($m === 'POST') saveLayanan(null);
 }
 if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
     $id = $r[1];
-    $db = Db::read();
+    $db = Db::read(['layanan', 'gallery']);
     $i = findIdx($db['layanan'], $id);
     if ($i === null) out(404, ['error' => 'Layanan tidak ditemukan.']);
     if ($m === 'GET') out(200, ['data' => withCover($db, $db['layanan'][$i])]);
@@ -417,7 +417,7 @@ if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
 /* --- add-on --- */
 if ($p === '/api/add-on') {
     if ($m === 'GET') {
-        $db = Db::read();
+        $db = Db::read(['addon']);
         $lid = $_GET['layanan_id'] ?? null;
         $rows = array_values(array_filter($db['addon'], fn($a) => !$lid || $a['layanan_id'] === $lid));
         usort($rows, fn($a, $b) => $a['urutan'] <=> $b['urutan']);
@@ -439,7 +439,7 @@ if ($p === '/api/add-on/order' && $m === 'PUT') {
 }
 if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
     $id = $r[1];
-    $db = Db::read();
+    $db = Db::read(['addon']);
     $i = findIdx($db['addon'], $id);
     if ($i === null) out(404, ['error' => 'Add on tidak ditemukan.']);
     if ($m === 'GET') out(200, ['data' => $db['addon'][$i]]);
@@ -482,7 +482,7 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
     $lid = $r[1];
     $gid = $r[2] ?? null;
     $isImg = !empty($r[3]);
-    $db = Db::read();
+    $db = Db::read(['layanan', 'gallery']);
     if (findIdx($db['layanan'], $lid) === null) out(404, ['error' => 'Layanan tidak ditemukan.']);
 
     if ($gid === null && $m === 'GET')
@@ -574,12 +574,12 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
 }
 /* --- pelanggan --- */
 if ($p === '/api/pelanggan') {
-    if ($m === 'GET') { $db = Db::read(); out(200, ['data' => $db['pelanggan']]); }
+    if ($m === 'GET') { $db = Db::read(['pelanggan']); out(200, ['data' => $db['pelanggan']]); }
     if ($m === 'POST') savePelanggan(null);
 }
 if (preg_match('#^/api/pelanggan/([\w-]+)$#', $p, $r)) {
     $id = $r[1];
-    $db = Db::read();
+    $db = Db::read(['pelanggan']);
     $i = findIdx($db['pelanggan'], $id);
     if ($i === null) out(404, ['error' => 'Pelanggan tidak ditemukan.']);
     if ($m === 'GET') out(200, ['data' => $db['pelanggan'][$i]]);
@@ -603,7 +603,7 @@ if (preg_match('#^/api/pelanggan/([\w-]+)$#', $p, $r)) {
 /* --- pemesanan --- */
 if ($p === '/api/pemesanan') {
     if ($m === 'GET') {
-        $db = Db::read();
+        $db = Db::read(['pemesanan']);
         $tz = new DateTimeZone('Asia/Jakarta');
         $term = V::lower(V::str(qs('q'))); $digits = preg_replace('/\D/', '', $term);
         $phone = $digits !== '' && preg_match('/^[\d\s+\-()]+$/', $term);
@@ -630,7 +630,7 @@ if ($p === '/api/pemesanan') {
 if (preg_match('#^/api/pemesanan/([\w-]+)(/status|/pembayaran)?$#', $p, $r)) {
     $id = $r[1];
     $sub = $r[2] ?? '';
-    $db = Db::read();
+    $db = Db::read(['pemesanan']);
     $i = findIdx($db['pemesanan'], $id);
     if ($i === null) out(404, ['error' => 'Pemesanan tidak ditemukan.']);
 
@@ -683,19 +683,19 @@ if ($p === '/api/jadwal' && $m === 'GET') {
     $dari = qs('dari'); $sampai = qs('sampai');
     $err = Jadwal::validate($dari, $sampai);
     if ($err) out(422, ['errors' => $err]);
-    $db = Db::read();
+    $db = Db::read(['pemesanan', 'layanan']);
     out(200, ['data' => Jadwal::rows($db, $dari, $sampai), 'config' => Jadwal::config($db)]);
 }
 
 /* --- workflow --- */
 if ($p === '/api/workflow' && $m === 'GET') {
-    $db = Db::read();
+    $db = Db::read(['pemesanan']);
     out(200, Workflow::board($db, qs('q')));   // ?q= cari nama/kode (opsional)
 }
 
 /* --- dashboard --- */
 if ($p === '/api/dashboard' && $m === 'GET') {
-    $db = Db::read();
+    $db = Db::read(['pemesanan', 'layanan']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     header('Cache-Control: no-store');
@@ -704,7 +704,7 @@ if ($p === '/api/dashboard' && $m === 'GET') {
 
 /* --- dashboard owner (hanya role owner) --- */
 if ($p === '/api/dashboard/owner' && $m === 'GET') {
-    $db = Db::read();
+    $db = Db::read(['pemesanan', 'users']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses dashboard ini.']);
@@ -715,7 +715,7 @@ if ($p === '/api/dashboard/owner' && $m === 'GET') {
 
 /* --- laporan pemesanan (hanya role owner) --- */
 if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
-    $db = Db::read();
+    $db = Db::read(['pemesanan', 'layanan']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
@@ -730,7 +730,7 @@ if ($p === '/api/laporan/pemesanan' && $m === 'GET') {
 
 /* --- laporan pendapatan (hanya role owner) --- */
 if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
-    $db = Db::read();
+    $db = Db::read(['pemesanan', 'layanan']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses laporan.']);
@@ -745,7 +745,7 @@ if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
 
 /* --- audit log (hanya role owner) --- */
 if ($p === '/api/audit-log' && $m === 'GET') {
-    $db = Db::read();
+    $db = Db::read(['users']);
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses audit log.']);

@@ -31,7 +31,7 @@ final class PemesananKedaluwarsa
         // cek murah dulu (tanpa transaksi tulis) supaya request biasa tidak ikut menulis ulang DB
         $now = time();
         $ada = false;
-        foreach (Db::read()['pemesanan'] as $o) if (self::kedaluwarsa($o, $now)) { $ada = true; break; }
+        foreach (Db::read(['pemesanan'])['pemesanan'] as $o) if (self::kedaluwarsa($o, $now)) { $ada = true; break; }
         if (!$ada) return 0;
 
         $log = []; $berkas = []; $bukti = [];

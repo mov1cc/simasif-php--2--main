@@ -91,7 +91,7 @@ final class FileFotoApi
     /* ---------- baca ---------- */
     private static function index(string $pid): never
     {
-        $db = Db::read();
+        $db = Db::read(['pemesanan', 'file_foto']);
         $i = findIdx($db['pemesanan'], $pid);
         if ($i === null) out(404, ['error' => 'Pemesanan tidak ditemukan.']);
         $o = $db['pemesanan'][$i];
@@ -107,7 +107,7 @@ final class FileFotoApi
     /** Gambar hanya bisa dilihat/diunduh lewat endpoint ini (wajib login, sudah dijaga router). */
     private static function berkas(string $pid, string $fid): never
     {
-        $db = Db::read();
+        $db = Db::read(['pemesanan', 'file_foto']);
         $g = null;
         foreach ($db['file_foto'] ?? [] as $x) if ($x['id'] === $fid && $x['pemesanan_id'] === $pid) { $g = $x; break; }
         $path = $g ? self::dir() . '/' . basename($g['file']) : '';

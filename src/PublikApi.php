@@ -49,7 +49,7 @@ final class PublikApi
 
     private static function index(): never
     {
-        $db = Db::read();
+        $db = Db::read(['layanan', 'gallery']);
         $rows = array_values(array_filter($db['layanan'], [self::class, 'tampil']));
         usort($rows, fn($a, $b) => strcmp((string) $a['dibuat'], (string) $b['dibuat']));   // terlama di atas
         header('Cache-Control: public, max-age=30');
@@ -58,7 +58,7 @@ final class PublikApi
 
     private static function show(string $id): never
 {
-    $db = Db::read();
+    $db = Db::read(['layanan', 'addon', 'gallery']);
     $i = findIdx($db['layanan'], $id);
     if ($i === null || !self::tampil($db['layanan'][$i])) out(404, ['error' => 'Layanan tidak ditemukan.']);
     $l = $db['layanan'][$i];

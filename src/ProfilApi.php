@@ -60,7 +60,7 @@ final class ProfilApi
     private static function cekPassword(array $u, string $pw): void
     {
         $key = 'pw:' . hash('sha256', $u['id']);
-        $wait = Auth::locked(Db::read(), $key);
+        $wait = Auth::locked(Db::read(['auth_limit']), $key);
         if ($wait > 0) out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
         if (password_verify($pw, $u['password_hash'])) return;
 
@@ -86,7 +86,7 @@ final class ProfilApi
         $b = readJson();
         $b = is_array($b) ? $b : [];
 
-        if ($err = self::validasi($b, Db::read(), $u['id'])) out(422, ['errors' => $err]);
+        if ($err = self::validasi($b, Db::read(['users']), $u['id'])) out(422, ['errors' => $err]);
 
         $data = [
             'nama' => ValidatePelanggan::cleanNama($b['nama']),

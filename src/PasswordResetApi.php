@@ -111,7 +111,7 @@ if ($kode === 429) {
 $emailTerkunci = (bool) $hasil['email_terkunci'];
 
 // Ambil snapshot terbaru untuk mencari pengguna.
-$db = Db::read();
+$db = Db::read(['users']);
 
     $i = Auth::userIdx($db['users'], $email);
     $u = $i === null ? null : $db['users'][$i];
@@ -231,7 +231,7 @@ $db = Db::read();
             $st->execute([':h' => $h]);
             $uid = $st->fetchColumn();
             if ($uid !== false) {
-                $db = Db::read();
+                $db = Db::read(['users']);
                 $i = findIdx($db['users'], (string) $uid);
                 if ($i !== null && !empty($db['users'][$i]['aktif'])) out(200, ['ok' => true]);
             }

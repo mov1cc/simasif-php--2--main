@@ -34,7 +34,7 @@ final class PublikPemesananApi
         $dari = qs('dari'); $sampai = qs('sampai');
         if ($err = Jadwal::validate($dari, $sampai)) out(422, ['errors' => $err]);
 
-        $db = Db::read();
+        $db = Db::read(['pemesanan', 'layanan']);
         $data = array_map(fn($r) => [
             'tanggal' => $r['tgl'], 'mulai' => $r['jam'], 'selesai' => $r['akhir'],
             'nama' => self::namaDepan($r['nama']),                 // privasi: hanya nama depan
@@ -59,7 +59,7 @@ final class PublikPemesananApi
         $b = readJson();
         $b = is_array($b) ? $b : [];
 
-        $db = Db::read();
+        $db = Db::read(['layanan', 'addon', 'pelanggan', 'pemesanan']);
         [$e, $d] = self::susun($b, $db);
         if ($e) out(422, ['errors' => $e]);
 
@@ -336,7 +336,7 @@ private static function cekKode(string $kode): never
     $key = 'pk:' . hash('sha256', Auth::ip());
     header('Cache-Control: no-store');
 
-    $db = Db::read();
+    $db = Db::read(['auth_limit', 'pemesanan', 'layanan', 'file_foto']);
     $wait = Auth::locked($db, $key);
     if ($wait > 0)
         out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);

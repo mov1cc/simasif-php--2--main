@@ -39,7 +39,7 @@ final class AuthApi
         $kE = 'le:' . hash('sha256', $email . '|' . $ip);
         $kI = 'li:' . hash('sha256', $ip);
 
-        $db = Db::read();
+        $db = Db::read(['users', 'auth_limit']);
         $wait = max(Auth::locked($db, $kE), Auth::locked($db, $kI));
         if ($wait > 0) out(429, ['error' => 'Terlalu banyak percobaan masuk. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
 

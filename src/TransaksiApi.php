@@ -84,7 +84,7 @@ final class TransaksiApi
     /* ---------- baca ---------- */
     private static function index(): never
     {
-        $db = Db::read();
+        $db = Db::read(['pemesanan']);
         $term = V::lower(V::str(qs('q')));
         $digits = preg_replace('/\D/', '', $term);
         $phone = $digits !== '' && preg_match('/^[\d\s+\-()]+$/', $term);
@@ -109,7 +109,7 @@ final class TransaksiApi
 
     private static function show(string $id): never
     {
-        $db = Db::read();
+        $db = Db::read(['pemesanan']);
         $i = findIdx($db['pemesanan'], $id);
         if ($i === null) out(404, ['error' => 'Transaksi tidak ditemukan.']);
         out(200, ['data' => self::row($db['pemesanan'][$i])]);
@@ -118,7 +118,7 @@ final class TransaksiApi
     /** Bukti disimpan di data/ (tidak publik) dan hanya bisa dilihat lewat endpoint ini (wajib login). */
     private static function bukti(string $id): never
     {
-        $db = Db::read();
+        $db = Db::read(['pemesanan']);
         $i = findIdx($db['pemesanan'], $id);
         $file = $i === null ? '' : (string) ($db['pemesanan'][$i]['bukti_file'] ?? '');
         $path = $file === '' ? '' : self::dir() . '/' . basename($file);

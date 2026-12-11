@@ -46,7 +46,7 @@ final class PublikPembayaranApi
     {
         header('Cache-Control: no-store');
         $key = 'pk:' . hash('sha256', Auth::ip());
-        $db = Db::read();
+        $db = Db::read(['pemesanan', 'auth_limit']);
         $wait = Auth::locked($db, $key);
         if ($wait > 0) out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
 

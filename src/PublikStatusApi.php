@@ -108,7 +108,7 @@ final class PublikStatusApi
     /* ---------- gambar ---------- */
     private static function berkas(string $kode, string $fid): never
     {
-        $db = Db::read();
+        $db = Db::read(['pemesanan', 'file_foto']);
         $i = self::cari($db, $kode);
         $g = null;
         if ($i !== null) {

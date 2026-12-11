@@ -34,6 +34,8 @@ final class Db
 
     /** @var array|null cache Db::read() per-request */
     private static $cache = null;
+    /** @var array<string,array> cache pembacaan subset tabel per-request */
+    private static $partialCache = [];
 
     /* =========================================================
      * Koneksi
@@ -85,6 +87,7 @@ public static function transaction(callable $fn): mixed
         $pdo->commit();
 
         self::$cache = null;
+        self::$partialCache = [];
 
         return $result;
     } catch (\Throwable $e) {
@@ -93,6 +96,7 @@ public static function transaction(callable $fn): mixed
         }
 
         self::$cache = null;
+        self::$partialCache = [];
 
         throw $e;
     }
@@ -103,6 +107,7 @@ public static function transaction(callable $fn): mixed
     {
         self::$pdo = null;
         self::$cache = null;
+        self::$partialCache = [];
     }
 
     /* =========================================================
@@ -116,13 +121,24 @@ public static function transaction(callable $fn): mixed
      *
      * @return array<string,mixed>
      */
-    public static function read(): array
+    public static function read(?array $tables = null): array
     {
+        $tables ??= array_keys(self::EMPTY);
+        $tables = array_values(array_unique($tables));
+        foreach ($tables as $table) {
+            if (!array_key_exists($table, self::EMPTY)) {
+                throw new \InvalidArgumentException('Tabel tidak dikenal: ' . $table);
+            }
+        }
+        sort($tables);
+        $isFull = count($tables) === count(self::EMPTY);
+        $cacheKey = implode(',', $tables);
         if (self::$cache !== null) return self::$cache;
+        if (!$isFull && isset(self::$partialCache[$cacheKey])) return self::$partialCache[$cacheKey];
         $pdo = self::pdo();
         $db = self::EMPTY;
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM layanan ORDER BY dibuat ASC, id ASC') as $r) {
+        if (in_array('layanan', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM layanan ORDER BY dibuat ASC, id ASC') as $r) {
             $db['layanan'][] = [
                 'id' => $r['id'], 'aktif' => (bool) $r['aktif'], 'sesi' => (int) $r['sesi'],
                 'dibuat' => $r['dibuat'], 'nama' => $r['nama'],
@@ -140,7 +156,7 @@ public static function transaction(callable $fn): mixed
             ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM addon ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
+        if (in_array('addon', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM addon ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
             $db['addon'][] = [
                 'id' => $r['id'], 'layanan_id' => $r['layanan_id'], 'aktif' => (bool) $r['aktif'],
                 'urutan' => (int) $r['urutan'], 'nama' => $r['nama'],
@@ -153,7 +169,7 @@ public static function transaction(callable $fn): mixed
             ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM gallery ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
+        if (in_array('gallery', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM gallery ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
             $db['gallery'][] = [
                 'id' => $r['id'], 'layanan_id' => $r['layanan_id'], 'url' => $r['url'],
                 'caption' => $r['caption'], 'cover' => (bool) $r['cover'],
@@ -161,14 +177,14 @@ public static function transaction(callable $fn): mixed
             ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM pelanggan ORDER BY terdaftar ASC, id ASC') as $r) {
+        if (in_array('pelanggan', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM pelanggan ORDER BY terdaftar ASC, id ASC') as $r) {
             $db['pelanggan'][] = [
                 'id' => $r['id'], 'pemesanan' => (int) $r['pemesanan'], 'berjalan' => (int) $r['berjalan'],
                 'terdaftar' => $r['terdaftar'], 'nama' => $r['nama'], 'nomor' => $r['nomor'],
             ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM users ORDER BY dibuat ASC, id ASC') as $r) {
+        if (in_array('users', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM users ORDER BY dibuat ASC, id ASC') as $r) {
             $db['users'][] = [
                 'id' => $r['id'], 'email' => $r['email'], 'nama' => $r['nama'], 'role' => $r['role'],
                 'nomor' => $r['nomor'] ?? null,                       // BARU
@@ -178,7 +194,7 @@ public static function transaction(callable $fn): mixed
         ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM pemesanan ORDER BY dibuat ASC, id ASC') as $r) {
+        if (in_array('pemesanan', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM pemesanan ORDER BY dibuat ASC, id ASC') as $r) {
             $db['pemesanan'][] = [
                 'id' => $r['id'], 'kode' => $r['kode'], 'status' => $r['status'], 'bayar' => $r['bayar'],
                 'dibuat' => $r['dibuat'],
@@ -202,7 +218,7 @@ public static function transaction(callable $fn): mixed
             ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM file_foto ORDER BY pemesanan_id ASC, jenis ASC, urutan ASC, id ASC') as $r) {
+        if (in_array('file_foto', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM file_foto ORDER BY pemesanan_id ASC, jenis ASC, urutan ASC, id ASC') as $r) {
             $db['file_foto'][] = [
                 'id' => $r['id'], 'pemesanan_id' => $r['pemesanan_id'], 'jenis' => $r['jenis'],
                 'file' => $r['file'], 'caption' => $r['caption'], 'ket' => $r['ket'],
@@ -212,13 +228,14 @@ public static function transaction(callable $fn): mixed
             ];
         }
 
-        foreach (self::fetchAll($pdo, 'SELECT * FROM auth_limit') as $r) {
+        if (in_array('auth_limit', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM auth_limit') as $r) {
             $db['auth_limit'][$r['key']] = [
                 'n' => (int) $r['n'], 't' => (int) $r['t'], 'lock' => (int) $r['lock'],
             ];
         }
 
-        self::$cache = $db;
+        if ($isFull) self::$cache = $db;
+        else self::$partialCache[$cacheKey] = $db;
         return $db;
     }
 
@@ -306,6 +323,7 @@ private static function index(string $table, array $rows): array
     public static function write(callable $fn): array
 {
     self::$cache = null;
+    self::$partialCache = [];
     $pdo = self::pdo();
     $pdo->beginTransaction();
 
@@ -314,6 +332,7 @@ private static function index(string $table, array $rows): array
         $pdo->query('SELECT pg_advisory_xact_lock(7283001)');
 
         self::$cache = null;
+        self::$partialCache = [];
 
         $before = self::read();
         $db = $before;
@@ -336,6 +355,7 @@ private static function index(string $table, array $rows): array
         throw $e;
     } finally {
         self::$cache = null;
+        self::$partialCache = [];
     }
 }
 
@@ -348,6 +368,7 @@ private static function index(string $table, array $rows): array
     public static function replaceAll(array $db): void
 {
     self::$cache = null;
+    self::$partialCache = [];
     $pdo = self::pdo();
     $pdo->beginTransaction();
 
@@ -367,6 +388,7 @@ private static function index(string $table, array $rows): array
         throw $e;
     } finally {
         self::$cache = null;
+        self::$partialCache = [];
     }
 }
 

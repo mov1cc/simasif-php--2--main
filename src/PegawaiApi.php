@@ -49,7 +49,7 @@ final class PegawaiApi
 
     private static function index(): never
     {
-        $db = Db::read();
+        $db = Db::read(['users']);
         $rows = array_values(array_filter($db['users'], fn($u) => $u['role'] === 'pegawai'));
         usort($rows, fn($a, $b) => strcmp((string) $a['dibuat'], (string) $b['dibuat']));
         out(200, ['data' => array_map([self::class, 'view'], $rows)]);
