@@ -46,7 +46,7 @@
   /* ===== MODE CONTOH =====
      true  : jika ?id= kosong / API tidak tersedia, tampilkan data contoh di bawah.
      false : tampilkan pesan error (untuk produksi). */
-  var DEMO_FALLBACK = true;
+  var DEMO_FALLBACK = false;
   function svgFoto(w) { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520"><rect width="900" height="520" fill="' + w + '"/></svg>'); }
   var DEMO = {
     id: 'demo', nama: 'Self Studio', jenis_harga: 'tunggal', harga_tunggal: 70000, keterangan_harga: '',
@@ -94,7 +94,12 @@
   }
 
   var id = new URLSearchParams(location.search).get('id');
-  if (!id && !DEMO_FALLBACK) { status.textContent = 'Layanan tidak ditemukan.'; return; }
+  if (!id && !DEMO_FALLBACK) {
+    status.textContent = 'Layanan tidak dipilih. Kembali ke daftar layanan untuk memilih.';
+    $('dl-pesan').hidden = true;
+    $('dl-aksi').hidden = false;
+    return;
+  }
 
   /* ---------- Galeri (scroll-snap + titik penanda) ---------- */
   function renderGaleri(l) {
@@ -204,17 +209,35 @@
     $('dl-aksi').hidden = false;
   }
 
-  if (!id) { pakaiDemo('alamat tidak memiliki ?id=.'); return; }
+  if (!id) {
+    status.textContent = 'Layanan tidak dipilih. Kembali ke daftar layanan untuk memilih.';
+    return;
+  }
 
-  fetch('/api/publik/layanan/' + encodeURIComponent(id), { headers: { 'Accept': 'application/json' } })
+  var control = ('AbortController' in window) ? new AbortController() : null;
+  var timeout = control ? setTimeout(function () { control.abort(); }, 15000) : null;
+
+  fetch('/api/publik/layanan/' + encodeURIComponent(id) + '?v=' + Date.now(), {
+    headers: { 'Accept': 'application/json' },
+    cache: 'no-store',
+    signal: control ? control.signal : undefined
+  })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
+      clearTimeout(timeout);
+      if (!d || !d.data) throw new Error('invalid');
       try { render(d.data); }
       catch (err) { console.error(err); status.textContent = 'Data layanan tidak lengkap.'; }
     })
     .catch(function (err) {
+      clearTimeout(timeout);
       if (DEMO_FALLBACK) return pakaiDemo('API tidak dapat dijangkau (' + err.message + ').');
-      status.textContent = String(err.message) === '404' ? 'Layanan tidak ditemukan.' : 'Detail layanan tidak dapat dimuat. Coba muat ulang halaman.';
-      $('dl-aksi').hidden = false;
+      status.textContent = err.name === 'AbortError'
+        ? 'Permintaan detail layanan terlalu lama. Silakan muat ulang halaman.'
+        : String(err.message) === '404'
+          ? 'Layanan tidak ditemukan.'
+          : String(err.message) === 'invalid'
+            ? 'Respons detail layanan tidak valid.'
+            : 'Detail layanan tidak dapat dimuat. Coba muat ulang halaman.';
     });
 })();
