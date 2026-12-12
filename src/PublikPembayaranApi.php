@@ -46,8 +46,7 @@ final class PublikPembayaranApi
     {
         header('Cache-Control: no-store');
         $key = 'pk:' . hash('sha256', Auth::ip());
-        $db = Db::read(['auth_limit', 'layanan']);
-        $wait = Auth::locked($db, $key);
+        $wait = Auth::lockedByKey($key);
         if ($wait > 0) out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
 
         $o = Db::findPemesananByKode($kode);
@@ -59,8 +58,11 @@ final class PublikPembayaranApi
                 }, ['auth_limit']);
             out(404, ['error' => 'Kode pemesanan tidak ditemukan.']);
         }
-        $li = findIdx($db['layanan'], (string) ($o['layanan_id'] ?? ''));
-        $l = $li === null ? null : $db['layanan'][$li];
+        $layanan = Db::fetchRows(
+            'SELECT jenis_harga, keterangan_harga FROM layanan WHERE id = :id LIMIT 1',
+            [':id' => (string) ($o['layanan_id'] ?? '')]
+        );
+        $l = $layanan[0] ?? null;
         $fq = !empty($o['jumlah_foto']) ? (int) $o['jumlah_foto'] : null;
         $hl = (int) ($o['harga_layanan'] ?? 0);
 

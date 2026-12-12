@@ -1,6 +1,7 @@
-const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
-let customers = [], q = '', cat = 'semua', sort = 'terbaru', page = 1;
 const PER = 10;
+let customers = [], q = '', cat = 'semua', sort = 'terbaru', page = 1;
+let pagination = { page: 1, per: PER, total: 0, pages: 1 };
+let customerStats = { total: 0, aktif: 0, baru_total: 0, baru_minggu: 0, teratas: null };
 
 async function api(url, opt = {}) {
   const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt });
@@ -10,7 +11,14 @@ async function api(url, opt = {}) {
 }
 const toCust = c => ({ ...c, terdaftar: new Date(c.terdaftar) });
 async function loadCustomers() {
-  try { customers = (await api('/api/pelanggan')).data.map(toCust); }
+  try {
+    const params = new URLSearchParams({ page, per: PER, q, kategori: cat, sort });
+    const result = await api('/api/pelanggan?' + params);
+    customers = result.data.map(toCust);
+    pagination = result.pagination;
+    customerStats = result.stats;
+    page = pagination.page;
+  }
   catch (e) { toast('Gagal memuat pelanggan: ' + e.message); }
   refresh();
 }
@@ -21,16 +29,11 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const pad = n => String(n).padStart(2, '0');
 const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 // Baru = pemesanan < 5, Aktif = pemesanan 5-6, Tetap = pemesanan >= 7
-const MIN_AKTIF = 5, MIN_TETAP = 7, HARI_BARU = 7;
+const MIN_AKTIF = 5, MIN_TETAP = 7;
 const statusOf = c => c.pemesanan >= MIN_TETAP ? 'Tetap' : c.pemesanan >= MIN_AKTIF ? 'Aktif' : 'Baru';
 // Edit & hapus hanya boleh jika tidak ada pemesanan yang sedang berjalan/diproses
 const isLocked = c => c.berjalan > 0;
 // Cocokkan pelanggan dengan kategori terpilih (status, atau ada/tidaknya pemesanan berjalan)
-const matchCat = c =>
-  cat === 'semua' ? true
-  : cat === 'pemesanan-aktif' ? c.berjalan > 0
-  : cat === 'pemesanan-nonaktif' ? c.berjalan === 0
-  : statusOf(c) === cat;
 const COLOR = { Aktif: '#7FA8FF', Baru: '#00C800', Tetap: '#FF8A8A' };
 function toast(msg) {
   const t = $('toast');
@@ -46,15 +49,11 @@ function renderStats() {
         <div class="text-3xl font-bold leading-tight">${title}</div><div class="text-sm mt-1">${sub}</div></div>
       <div class="bg-[#FFE600] px-4 py-2 flex justify-between gap-2 text-xs font-medium"><span>${l}</span><span class="text-right">${r}</span></div>
     </div>`;
-  const total = customers.length;
-  const aktif = customers.filter(c => c.berjalan > 0).length;   // pelanggan dengan pemesanan aktif (sedang berjalan/diproses)
-  const baruAll = customers.filter(c => statusOf(c) === 'Baru');
-  const baruMinggu = baruAll.filter(c => (TODAY - c.terdaftar) / 86400000 < HARI_BARU).length;   // status Baru & terdaftar dalam 7 hari terakhir
-  const top = customers.reduce((a, c) => (!a || c.pemesanan > a.pemesanan ? c : a), null);
+  const { total, aktif, baru_total: baruTotal, baru_minggu: baruMinggu, teratas: top } = customerStats;
   $('stats').innerHTML =
     sc('fa-solid fa-user-check', `${aktif} Pelanggan Aktif`, 'Total Pelanggan dengan pemesanan Aktif', 'Keseluruhan Pelanggan', `${total} Pelanggan`) +
     sc('fa-solid fa-ranking-star', top ? esc(top.nama) : '-', 'Pelanggan dengan Pemesanan Terbanyak', 'Total Pemesanan', top ? `${top.pemesanan} Pemesanan Aktif` : '-') +
-    sc('fa-solid fa-user-plus', `${baruMinggu} Pelanggan Baru`, 'Total Pelanggan Baru Minggu Ini', 'Total Pelanggan Baru', `${baruAll.length} Pelanggan`);
+    sc('fa-solid fa-user-plus', `${baruMinggu} Pelanggan Baru`, 'Total Pelanggan Baru Minggu Ini', 'Total Pelanggan Baru', `${baruTotal} Pelanggan`);
 }
 
 /* ====== TABEL ====== */
@@ -66,17 +65,7 @@ function renderHead() {
     <div>Nomor</div><div>Pemesanan</div><div>Status</div><div>Terdaftar</div><div>Aksi</div>`;
 }
 // dua kondisi: A-Z dan Z-A (urutan awal = terbaru, sampai ikon diklik)
-function cycleSort() { sort = sort === 'az' ? 'za' : 'az'; renderTable(); }
-
-function filtered() {
-  const term = q.trim().toLowerCase(), digits = term.replace(/\D/g, '');
-  let rows = customers.filter(c =>
-    matchCat(c) &&
-    (!term || c.nama.toLowerCase().includes(term) || (digits && c.nomor.includes(digits))));
-  if (sort === 'terbaru') rows.sort((a, b) => b.terdaftar - a.terdaftar);
-  else rows.sort((a, b) => a.nama.localeCompare(b.nama, 'id') * (sort === 'az' ? 1 : -1));
-  return rows;
-}
+function cycleSort() { sort = sort === 'az' ? 'za' : 'az'; page = 1; loadCustomers(); }
 
 function row(c) {
   const st = statusOf(c), lock = isLocked(c);
@@ -97,24 +86,28 @@ function row(c) {
 
 function renderTable() {
   renderHead();
-  const all = filtered(), pages = Math.max(1, Math.ceil(all.length / PER));
+  const pages = Math.max(1, pagination.pages);
   page = Math.min(Math.max(page, 1), pages);
-  const rows = all.slice((page - 1) * PER, page * PER);
+  const rows = customers;
   $('rows').innerHTML = rows.length ? rows.map(row).join('')
     : '<p class="text-sm text-gray-500 text-center py-10">Tidak ada pelanggan yang cocok.</p>';
   renderPager(pages);
 }
 function renderPager(pages) {
   const nav = 'w-9 h-9 rounded-full bg-white text-black border border-gray-200 flex items-center justify-center shadow-md disabled:opacity-40 disabled:cursor-not-allowed';
+  const pageButton = n => `<button type="button" onclick="goPage(${n})" class="w-7 h-7 rounded-full text-sm font-bold ${n === page ? 'bg-[#FFE600]' : ''} text-black">${n}</button>`;
   let nums = '';
-  for (let i = 1; i <= pages; i++)
-    nums += `<button type="button" onclick="goPage(${i})" class="w-7 h-7 rounded-full text-sm font-bold ${i === page ? 'bg-[#FFE600]' : ''} text-black">${i}</button>`;
+  const start = Math.max(1, Math.min(page - 2, pages - 4));
+  const end = Math.min(pages, start + 4);
+  if (start > 1) nums += pageButton(1) + '<span class="px-1">...</span>';
+  for (let i = start; i <= end; i++) nums += pageButton(i);
+  if (end < pages) nums += '<span class="px-1">...</span>' + pageButton(pages);
   $('pager').innerHTML = `
     <button type="button" class="${nav}" ${page <= 1 ? 'disabled' : ''} onclick="goPage(${page - 1})" title="Sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
     <div class="bg-white border border-gray-200 rounded-full px-1.5 py-1 flex items-center gap-1 shadow-md">${nums}</div>
     <button type="button" class="${nav}" ${page >= pages ? 'disabled' : ''} onclick="goPage(${page + 1})" title="Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>`;
 }
-function goPage(p) { page = p; renderTable(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function goPage(p) { page = p; loadCustomers(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
 
 async function delCustomer(id) {
@@ -124,8 +117,8 @@ async function delCustomer(id) {
   if (!confirm(`Hapus pelanggan "${c.nama}"?`)) return;
   try { await api('/api/pelanggan/' + encodeURIComponent(id), { method: 'DELETE' }); }
   catch (err) { return toast('Gagal menghapus: ' + err.message); }
-  customers = customers.filter(x => x.id !== id);
-  refresh(); toast('Pelanggan dihapus.');
+  await loadCustomers();
+  toast('Pelanggan dihapus.');
 }
 function refresh() { renderStats(); renderTable(); }
 

@@ -58,18 +58,65 @@ final class PublikPemesananApi
         $b = readJson();
         $b = is_array($b) ? $b : [];
 
-        $db = Db::read(['layanan', 'addon', 'pelanggan', 'pemesanan']);
+        $layananId = is_string($b['layanan_id'] ?? null) ? $b['layanan_id'] : '';
+        $layananRows = Db::fetchRows(
+            'SELECT id, nama, CASE WHEN aktif THEN 1 ELSE 0 END AS aktif,
+                    CASE WHEN tampil_publik THEN 1 ELSE 0 END AS tampil_publik,
+                    jenis_harga, harga_tunggal, harga_pilihan, keterangan_harga, durasi,
+                    estimasi_hasil, maks_orang, output,
+                    CASE WHEN kebutuhan_jadwal THEN 1 ELSE 0 END AS kebutuhan_jadwal
+             FROM layanan WHERE id = :id LIMIT 1',
+            [':id' => $layananId]
+        );
+        $layanan = $layananRows[0] ?? null;
+        if ($layanan !== null) {
+            foreach (['aktif', 'tampil_publik', 'kebutuhan_jadwal'] as $field) $layanan[$field] = (bool) $layanan[$field];
+            foreach (['harga_pilihan', 'durasi', 'estimasi_hasil', 'output'] as $field) {
+                if (is_string($layanan[$field] ?? null)) $layanan[$field] = json_decode($layanan[$field], true);
+            }
+        }
+
+        $addons = Db::fetchRows(
+            'SELECT id, layanan_id, CASE WHEN aktif THEN 1 ELSE 0 END AS aktif, nama, jenis_harga,
+                    harga_tunggal, keterangan_harga, pilihan_harga, durasi
+             FROM addon WHERE layanan_id = :id ORDER BY urutan ASC, id ASC',
+            [':id' => $layananId]
+        );
+        foreach ($addons as &$addon) {
+            $addon['aktif'] = (bool) $addon['aktif'];
+            if (is_string($addon['pilihan_harga'])) $addon['pilihan_harga'] = json_decode($addon['pilihan_harga'], true);
+            if (is_string($addon['durasi'])) $addon['durasi'] = json_decode($addon['durasi'], true);
+        }
+        unset($addon);
+
+        $pemesanan = [];
+        $tanggal = V::str($b['tanggal'] ?? null);
+        if ($layanan !== null && $layanan['kebutuhan_jadwal']
+            && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $bagian)
+            && checkdate((int) $bagian[2], (int) $bagian[3], (int) $bagian[1])) {
+            $tz = new DateTimeZone('Asia/Jakarta');
+            $awal = new DateTimeImmutable($tanggal . ' 00:00:00', $tz);
+            $akhir = $awal->modify('+1 day');
+            $pemesanan = Db::fetchRows(
+                'SELECT id, kode, nama, nomor, layanan_id, layanan, jadwal, status, bayar, durasi_menit
+                 FROM pemesanan WHERE layanan_id = :id
+                   AND jadwal::timestamptz >= CAST(:awal AS timestamptz)
+                   AND jadwal::timestamptz < CAST(:akhir AS timestamptz)',
+                [':id' => $layananId, ':awal' => $awal->format('c'), ':akhir' => $akhir->format('c')]
+            );
+        }
+
+        $db = ['layanan' => $layanan !== null ? [$layanan] : [], 'addon' => $addons, 'pemesanan' => $pemesanan];
         [$e, $d] = self::susun($b, $db);
         if ($e) out(422, ['errors' => $e]);
 
         $canon = ValidatePelanggan::canon($d['nomor']);
-
-        foreach ($db['pelanggan'] as $cu) {
-        if (ValidatePelanggan::canon($cu['nomor']) === $canon) {
-        $d['nama'] = $cu['nama'];
-        break;
-            }
-        }
+        $nomorAlternatif = str_starts_with($canon, '0') ? '+62' . substr($canon, 1) : $canon;
+        $pelanggan = Db::fetchRows(
+            'SELECT nama FROM pelanggan WHERE nomor IN (:nomor, :alternatif) ORDER BY terdaftar ASC, id ASC LIMIT 1',
+            [':nomor' => $canon, ':alternatif' => $nomorAlternatif]
+        );
+        if ($pelanggan) $d['nama'] = $pelanggan[0]['nama'];
 
         $l = $db['layanan'][findIdx($db['layanan'], $d['layanan_id'])];
         $tunggal = $l['jenis_harga'] === 'tunggal';
@@ -335,15 +382,21 @@ private static function cekKode(string $kode): never
     $key = 'pk:' . hash('sha256', Auth::ip());
     header('Cache-Control: no-store');
 
-    $db = Db::read(['auth_limit', 'layanan']);
-    $wait = Auth::locked($db, $key);
+    $wait = Auth::lockedByKey($key);
     if ($wait > 0)
         out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
 
     $order = Db::findPemesananByKode($kode);
     if ($order !== null) {
-        $db['pemesanan'] = [$order];
-        $db['file_foto'] = Db::fileFotoForOrder($order['id']);
+        $db = [
+            'layanan' => Db::fetchRows(
+                'SELECT id, CASE WHEN kebutuhan_jadwal THEN 1 ELSE 0 END AS kebutuhan_jadwal,
+                        jenis_harga, keterangan_harga FROM layanan WHERE id = :id LIMIT 1',
+                [':id' => (string) ($order['layanan_id'] ?? '')]
+            ),
+            'pemesanan' => [$order],
+            'file_foto' => Db::fileFotoForOrder($order['id']),
+        ];
         out(200, ['data' => PublikStatusApi::detail($db, $order)]);
     }
 

@@ -73,7 +73,10 @@ final class Auth
             return null;
         }
 
-        $st = Db::pdo()->prepare('SELECT * FROM users WHERE id = :id');
+        $st = Db::pdo()->prepare(
+            'SELECT id, email, nama, role, nomor, password_hash, aktif, pw_changed, dibuat, terakhir_masuk
+             FROM users WHERE id = :id'
+        );
         $st->execute([':id' => $uid]);
         $u = $st->fetch();
         if (!$u || !(bool) $u['aktif'] || (int) $u['pw_changed'] > $at) {
@@ -107,6 +110,15 @@ final class Auth
     {
         $lock = (int) ($db['auth_limit'][$key]['lock'] ?? 0);
         return $lock > time() ? $lock - time() : 0;
+    }
+
+    public static function lockedByKey(string $key): int
+    {
+        $st = Db::pdo()->prepare('SELECT lock FROM auth_limit WHERE key = :key');
+        $st->execute([':key' => $key]);
+        $lock = $st->fetchColumn();
+        $expires = $lock === false ? 0 : (int) $lock;
+        return $expires > time() ? $expires - time() : 0;
     }
 
     /** Catat satu percobaan; kunci setelah $max percobaan dalam satu jendela. */

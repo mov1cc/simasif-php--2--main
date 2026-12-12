@@ -96,6 +96,17 @@ function coverOf(array $db, string $lid): ?string
     return null;
 }
 function withCover(array $db, array $l): array { return $l + ['cover' => coverOf($db, $l['id'])]; }
+function mapLayananRow(array $l): array
+{
+    foreach (['aktif', 'kebutuhan_jadwal', 'tampil_publik'] as $field) $l[$field] = (bool) $l[$field];
+    $l['sesi'] = (int) $l['sesi'];
+    $l['harga_tunggal'] = $l['harga_tunggal'] !== null ? (int) $l['harga_tunggal'] : null;
+    $l['maks_orang'] = $l['maks_orang'] !== null ? (int) $l['maks_orang'] : null;
+    foreach (['harga_pilihan', 'durasi', 'estimasi_hasil', 'output'] as $field) {
+        if (is_string($l[$field] ?? null)) $l[$field] = json_decode($l[$field], true);
+    }
+    return $l;
+}
 function findIdx(array $rows, string $id): ?int
 {
     foreach ($rows as $i => $r) if ($r['id'] === $id) return $i;
@@ -345,15 +356,41 @@ if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Aut
 
 /* --- layanan --- */
 if ($p === '/api/layanan') {
-    if ($m === 'GET') { $db = Db::read(['layanan', 'gallery']); out(200, ['data' => array_map(fn($l) => withCover($db, $l), $db['layanan'])]); }
+    if ($m === 'GET') {
+        $rows = Db::fetchRows(
+            'SELECT l.id, CASE WHEN l.aktif THEN 1 ELSE 0 END AS aktif, l.sesi, l.dibuat, l.nama,
+                    l.jenis_harga, l.harga_tunggal, l.harga_pilihan, l.keterangan_harga, l.durasi,
+                    l.estimasi_hasil, l.maks_orang, l.deskripsi, l.output,
+                    CASE WHEN l.kebutuhan_jadwal THEN 1 ELSE 0 END AS kebutuhan_jadwal,
+                    CASE WHEN l.tampil_publik THEN 1 ELSE 0 END AS tampil_publik,
+                    (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id AND g.cover = TRUE
+                     ORDER BY g.urutan ASC, g.id ASC LIMIT 1) AS cover
+             FROM layanan l ORDER BY l.dibuat ASC, l.id ASC'
+        );
+        out(200, ['data' => array_map('mapLayananRow', $rows)]);
+    }
     if ($m === 'POST') saveLayanan(null);
 }
 if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
     $id = $r[1];
+    if ($m === 'GET') {
+        $rows = Db::fetchRows(
+            'SELECT l.id, CASE WHEN l.aktif THEN 1 ELSE 0 END AS aktif, l.sesi, l.dibuat, l.nama,
+                    l.jenis_harga, l.harga_tunggal, l.harga_pilihan, l.keterangan_harga, l.durasi,
+                    l.estimasi_hasil, l.maks_orang, l.deskripsi, l.output,
+                    CASE WHEN l.kebutuhan_jadwal THEN 1 ELSE 0 END AS kebutuhan_jadwal,
+                    CASE WHEN l.tampil_publik THEN 1 ELSE 0 END AS tampil_publik,
+                    (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id AND g.cover = TRUE
+                     ORDER BY g.urutan ASC, g.id ASC LIMIT 1) AS cover
+             FROM layanan l WHERE l.id = :id LIMIT 1',
+            [':id' => $id]
+        );
+        if (!$rows) out(404, ['error' => 'Layanan tidak ditemukan.']);
+        out(200, ['data' => mapLayananRow($rows[0])]);
+    }
     $db = Db::read(['layanan', 'gallery']);
     $i = findIdx($db['layanan'], $id);
     if ($i === null) out(404, ['error' => 'Layanan tidak ditemukan.']);
-    if ($m === 'GET') out(200, ['data' => withCover($db, $db['layanan'][$i])]);
     if ($m === 'PUT') saveLayanan($id);
     if ($m === 'PATCH') {
         $b = readJson();
@@ -400,10 +437,22 @@ if (preg_match('#^/api/layanan/([\w-]+)$#', $p, $r)) {
 /* --- add-on --- */
 if ($p === '/api/add-on') {
     if ($m === 'GET') {
-        $db = Db::read(['addon']);
-        $lid = $_GET['layanan_id'] ?? null;
-        $rows = array_values(array_filter($db['addon'], fn($a) => !$lid || $a['layanan_id'] === $lid));
-        usort($rows, fn($a, $b) => $a['urutan'] <=> $b['urutan']);
+        $lid = is_string($_GET['layanan_id'] ?? null) ? $_GET['layanan_id'] : '';
+        $where = $lid !== '' ? ' WHERE layanan_id = :layanan_id' : '';
+        $rows = Db::fetchRows(
+            'SELECT id, layanan_id, CASE WHEN aktif THEN 1 ELSE 0 END AS aktif, urutan, nama,
+                    jenis_harga, harga_tunggal, keterangan_harga, pilihan_harga, deskripsi, durasi
+             FROM addon' . $where . ' ORDER BY urutan ASC, id ASC',
+            $lid !== '' ? [':layanan_id' => $lid] : []
+        );
+        foreach ($rows as &$row) {
+            $row['aktif'] = (bool) $row['aktif'];
+            $row['urutan'] = (int) $row['urutan'];
+            $row['harga_tunggal'] = $row['harga_tunggal'] !== null ? (int) $row['harga_tunggal'] : null;
+            if (is_string($row['pilihan_harga'])) $row['pilihan_harga'] = json_decode($row['pilihan_harga'], true);
+            if (is_string($row['durasi'])) $row['durasi'] = json_decode($row['durasi'], true);
+        }
+        unset($row);
         out(200, ['data' => $rows]);
     }
     if ($m === 'POST') saveAddOn(null);
@@ -422,10 +471,25 @@ if ($p === '/api/add-on/order' && $m === 'PUT') {
 }
 if (preg_match('#^/api/add-on/([\w-]+)$#', $p, $r)) {
     $id = $r[1];
+    if ($m === 'GET') {
+        $rows = Db::fetchRows(
+            'SELECT id, layanan_id, CASE WHEN aktif THEN 1 ELSE 0 END AS aktif, urutan, nama,
+                    jenis_harga, harga_tunggal, keterangan_harga, pilihan_harga, deskripsi, durasi
+             FROM addon WHERE id = :id LIMIT 1',
+            [':id' => $id]
+        );
+        if (!$rows) out(404, ['error' => 'Add on tidak ditemukan.']);
+        $row = $rows[0];
+        $row['aktif'] = (bool) $row['aktif'];
+        $row['urutan'] = (int) $row['urutan'];
+        $row['harga_tunggal'] = $row['harga_tunggal'] !== null ? (int) $row['harga_tunggal'] : null;
+        if (is_string($row['pilihan_harga'])) $row['pilihan_harga'] = json_decode($row['pilihan_harga'], true);
+        if (is_string($row['durasi'])) $row['durasi'] = json_decode($row['durasi'], true);
+        out(200, ['data' => $row]);
+    }
     $db = Db::read(['addon']);
     $i = findIdx($db['addon'], $id);
     if ($i === null) out(404, ['error' => 'Add on tidak ditemukan.']);
-    if ($m === 'GET') out(200, ['data' => $db['addon'][$i]]);
     if ($m === 'PUT') saveAddOn($id);
     if ($m === 'PATCH') {
         $b = readJson();
@@ -465,6 +529,21 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
     $lid = $r[1];
     $gid = $r[2] ?? null;
     $isImg = !empty($r[3]);
+    if ($m === 'GET' && $gid === null) {
+        $layanan = Db::fetchRows('SELECT id FROM layanan WHERE id = :id LIMIT 1', [':id' => $lid]);
+        if (!$layanan) out(404, ['error' => 'Layanan tidak ditemukan.']);
+        $gallery = Db::fetchRows(
+            'SELECT id, layanan_id, url, caption, CASE WHEN cover THEN 1 ELSE 0 END AS cover, urutan FROM gallery
+             WHERE layanan_id = :id ORDER BY urutan ASC, id ASC',
+            [':id' => $lid]
+        );
+        foreach ($gallery as &$item) {
+            $item['cover'] = (bool) $item['cover'];
+            $item['urutan'] = (int) $item['urutan'];
+        }
+        unset($item);
+        out(200, ['data' => $gallery]);
+    }
     $db = Db::read(['layanan', 'gallery']);
     if (findIdx($db['layanan'], $lid) === null) out(404, ['error' => 'Layanan tidak ditemukan.']);
 
@@ -557,27 +636,105 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
 }
 /* --- pelanggan --- */
 if ($p === '/api/pelanggan') {
-    if ($m === 'GET') { $db = Db::read(['pelanggan']); out(200, ['data' => $db['pelanggan']]); }
+    if ($m === 'GET') {
+        if (!array_key_exists('page', $_GET)) {
+            $db = Db::read(['pelanggan']);
+            out(200, ['data' => $db['pelanggan']]);
+        }
+
+        $term = V::lower(V::str(qs('q')));
+        $digits = preg_replace('/\D/', '', $term);
+        $category = qs('kategori');
+        $sort = qs('sort');
+        $per = min(100, max(1, ctype_digit(qs('per')) ? (int) qs('per') : 10));
+        $page = max(1, ctype_digit(qs('page')) ? (int) qs('page') : 1);
+        $page = min($page, intdiv(PHP_INT_MAX, $per));
+        $where = [];
+        $params = [];
+        if ($term !== '') {
+            $where[] = '(position(:nama in lower(nama)) > 0 OR (:digits <> \'\' AND position(:digits in regexp_replace(nomor, \'[^0-9]\', \'\', \'g\')) > 0))';
+            $params[':nama'] = $term;
+            $params[':digits'] = $digits;
+        }
+        if ($category === 'pemesanan-aktif') $where[] = 'berjalan > 0';
+        elseif ($category === 'pemesanan-nonaktif') $where[] = 'berjalan = 0';
+        elseif ($category === 'Baru') $where[] = 'pemesanan < 5';
+        elseif ($category === 'Aktif') $where[] = 'pemesanan >= 5 AND pemesanan < 7';
+        elseif ($category === 'Tetap') $where[] = 'pemesanan >= 7';
+        elseif ($category !== '' && $category !== 'semua') $where[] = 'FALSE';
+
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $order = $sort === 'az' ? 'lower(nama) ASC, id ASC'
+            : ($sort === 'za' ? 'lower(nama) DESC, id ASC' : 'terdaftar::timestamptz DESC, id DESC');
+        $offset = ($page - 1) * $per;
+        $cutoff = (new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta')))->modify('-7 days')->format('c');
+        $rows = Db::fetchRows(
+            'WITH filtered AS (
+                SELECT id, nama, nomor, pemesanan, berjalan, terdaftar FROM pelanggan' . $whereSql . '
+             ), stats AS (
+                SELECT COUNT(*) AS total,
+                       COUNT(*) FILTER (WHERE berjalan > 0) AS aktif,
+                       COUNT(*) FILTER (WHERE pemesanan < 5) AS baru_total,
+                       COUNT(*) FILTER (WHERE pemesanan < 5 AND terdaftar::timestamptz > CAST(:cutoff AS timestamptz)) AS baru_minggu
+                FROM pelanggan
+             ), top AS (
+                SELECT nama, pemesanan FROM pelanggan ORDER BY pemesanan DESC, terdaftar ASC, id ASC LIMIT 1
+                 ), filtered_count AS (
+                     SELECT COUNT(*) AS total FROM filtered
+             ), page_rows AS (
+                     SELECT id, nama, nomor, pemesanan, berjalan, terdaftar FROM filtered ORDER BY ' . $order . ' LIMIT ' . $per . '
+                     OFFSET LEAST(' . $offset . ', GREATEST(0, (((SELECT total FROM filtered_count) + ' . $per . ' - 1) / ' . $per . ' - 1) * ' . $per . '))
+             )
+             SELECT s.total, s.aktif, s.baru_total, s.baru_minggu,
+                          fc.total AS filtered_total,
+                    (SELECT jsonb_build_object(\'nama\', nama, \'pemesanan\', pemesanan) FROM top) AS teratas,
+                    COALESCE((SELECT jsonb_agg(to_jsonb(p)) FROM page_rows p), \'[]\'::jsonb) AS data
+                 FROM stats s CROSS JOIN filtered_count fc',
+            $params + [':cutoff' => $cutoff]
+        )[0];
+        $data = is_string($rows['data']) ? json_decode($rows['data'], true) : $rows['data'];
+        $top = is_string($rows['teratas']) ? json_decode($rows['teratas'], true) : $rows['teratas'];
+        $total = (int) $rows['filtered_total'];
+        $pages = max(1, (int) ceil($total / $per));
+        $page = min($page, $pages);
+        out(200, [
+            'data' => $data ?: [],
+            'pagination' => ['page' => $page, 'per' => $per, 'total' => $total, 'pages' => $pages],
+            'stats' => [
+                'total' => (int) $rows['total'], 'aktif' => (int) $rows['aktif'],
+                'baru_total' => (int) $rows['baru_total'], 'baru_minggu' => (int) $rows['baru_minggu'],
+                'teratas' => $top,
+            ],
+        ]);
+    }
     if ($m === 'POST') savePelanggan(null);
 }
 if (preg_match('#^/api/pelanggan/([\w-]+)$#', $p, $r)) {
     $id = $r[1];
-    $db = Db::read(['pelanggan']);
-    $i = findIdx($db['pelanggan'], $id);
-    if ($i === null) out(404, ['error' => 'Pelanggan tidak ditemukan.']);
-    if ($m === 'GET') out(200, ['data' => $db['pelanggan'][$i]]);
     if ($m === 'PUT') savePelanggan($id);
+    if ($m === 'GET') {
+        $rows = Db::fetchRows(
+            'SELECT id, pemesanan, berjalan, terdaftar, nama, nomor FROM pelanggan WHERE id = :id LIMIT 1',
+            [':id' => $id]
+        );
+        if (!$rows) out(404, ['error' => 'Pelanggan tidak ditemukan.']);
+        $rows[0]['pemesanan'] = (int) $rows[0]['pemesanan'];
+        $rows[0]['berjalan'] = (int) $rows[0]['berjalan'];
+        out(200, ['data' => $rows[0]]);
+    }
     if ($m === 'DELETE') {
-        [$c, $body] = Db::write(function (array &$db) use ($id) {
+        $namaDihapus = null;
+        [$c, $body] = Db::write(function (array &$db) use ($id, &$namaDihapus) {
             $i = findIdx($db['pelanggan'], $id);
             if ($i === null) return [404, ['error' => 'Pelanggan tidak ditemukan.']];
             if (($db['pelanggan'][$i]['berjalan'] ?? 0) > 0)
                 return [409, ['error' => 'Pelanggan masih punya pemesanan yang sedang berjalan.']];
+            $namaDihapus = $db['pelanggan'][$i]['nama'];
             array_splice($db['pelanggan'], $i, 1);
             return [200, ['ok' => true]];
         }, ['pelanggan']);
 
-                AuditLog::ok($c, 'Pelanggan', 'Hapus pelanggan', ['id' => $id, 'nama' => $db['pelanggan'][$i]['nama']]);
+        AuditLog::ok($c, 'Pelanggan', 'Hapus pelanggan', ['id' => $id, 'nama' => $namaDihapus]);
 
         out($c, $body);
     }
@@ -713,37 +870,53 @@ if ($p === '/api/jadwal' && $m === 'GET') {
     $dari = qs('dari'); $sampai = qs('sampai');
     $err = Jadwal::validate($dari, $sampai);
     if ($err) out(422, ['errors' => $err]);
-    $db = Db::read(['layanan']);
-    out(200, ['data' => Jadwal::rowsFromDatabase($dari, $sampai), 'config' => Jadwal::config($db)]);
+    $layanan = Db::fetchRows(
+        'SELECT CASE WHEN aktif THEN 1 ELSE 0 END AS aktif,
+                CASE WHEN kebutuhan_jadwal THEN 1 ELSE 0 END AS kebutuhan_jadwal, durasi
+         FROM layanan WHERE aktif = TRUE AND kebutuhan_jadwal = TRUE'
+    );
+    foreach ($layanan as &$row) {
+        $row['aktif'] = (bool) $row['aktif'];
+        $row['kebutuhan_jadwal'] = (bool) $row['kebutuhan_jadwal'];
+        if (is_string($row['durasi'])) $row['durasi'] = json_decode($row['durasi'], true);
+    }
+    unset($row);
+    out(200, [
+        'data' => Jadwal::rowsFromDatabase($dari, $sampai),
+        'config' => Jadwal::config(['layanan' => $layanan]),
+    ]);
 }
 
 /* --- workflow --- */
 if ($p === '/api/workflow' && $m === 'GET') {
-    $db = ['pemesanan' => Db::fetchRows('SELECT id, kode, nama, layanan, jadwal, status, bayar FROM pemesanan ORDER BY jadwal ASC')];
-    out(200, Workflow::board($db, qs('q')));   // ?q= cari nama/kode (opsional)
+    $term = V::lower(V::str(qs('q')));
+    $sql = 'SELECT id, kode, nama, layanan, jadwal, status, bayar FROM pemesanan';
+    $params = [];
+    if ($term !== '') {
+        $sql .= ' WHERE position(:nama in lower(nama)) > 0 OR position(:kode in lower(kode)) > 0';
+        $params = [':nama' => $term, ':kode' => $term];
+    }
+    $sql .= " ORDER BY COALESCE(NULLIF(jadwal, '')::timestamptz, to_timestamp(0)) ASC, id ASC";
+    $db = ['pemesanan' => Db::fetchRows($sql, $params)];
+    out(200, Workflow::board($db));
 }
 
 /* --- dashboard --- */
 if ($p === '/api/dashboard' && $m === 'GET') {
-    $db = ['pemesanan' => Db::dashboardOrders(), 'layanan' => Db::read(['layanan'])['layanan']];
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     header('Cache-Control: no-store');
-    out(200, ['data' => Dashboard::data($db, $u)]);
+    out(200, ['data' => Dashboard::fromDatabase($u)]);
 }
 
 /* --- dashboard owner (hanya role owner) --- */
 if ($p === '/api/dashboard/owner' && $m === 'GET') {
-    $db = [
-        'pemesanan' => Db::dashboardOrders(),
-        'users' => Db::fetchRows("SELECT id, role, aktif FROM users WHERE role = 'pegawai' AND aktif = TRUE"),
-    ];
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses dashboard ini.']);
     $hari = ctype_digit(qs('hari')) ? (int) qs('hari') : DashboardOwner::HARI_DEFAULT;
     header('Cache-Control: no-store');
-    out(200, ['data' => DashboardOwner::data($db, $u, $hari)]);
+    out(200, ['data' => DashboardOwner::fromDatabase($u, $hari)]);
 }
 
 /* --- laporan pemesanan (hanya role owner) --- */
@@ -776,7 +949,7 @@ if ($p === '/api/laporan/pendapatan' && $m === 'GET') {
 
 /* --- audit log (hanya role owner) --- */
 if ($p === '/api/audit-log' && $m === 'GET') {
-    $db = Db::read(['users']);
+    $db = ['users' => Db::fetchRows('SELECT nama, role FROM users ORDER BY dibuat ASC, id ASC')];
     $u = Auth::user();
     if ($u === null) out(401, ['error' => 'Belum masuk. Silakan login.']);
     if ($u['role'] !== 'owner') out(403, ['error' => 'Hanya owner yang dapat mengakses audit log.']);

@@ -30,10 +30,13 @@ final class PemesananKedaluwarsa
     {
         // cek murah dulu (tanpa transaksi tulis) supaya request biasa tidak ikut menulis ulang DB
         $now = time();
+                $batas = (new DateTimeImmutable('@' . ($now - self::BATAS_DETIK)))->format('c');
         $ada = false;
         $candidates = Db::fetchRows(
             "SELECT id, bayar, status, bukti_file, dibuat FROM pemesanan
-             WHERE bayar = 'Belum Dibayar' AND status IN ('Pemesanan Dibuat', 'Menunggu Pembayaran')"
+                         WHERE bayar = 'Belum Dibayar' AND status IN ('Pemesanan Dibuat', 'Menunggu Pembayaran')
+                             AND dibuat::timestamptz <= CAST(:batas AS timestamptz)",
+                        [':batas' => $batas]
         );
         foreach ($candidates as $o) if (self::kedaluwarsa($o, $now)) { $ada = true; break; }
         if (!$ada) return 0;

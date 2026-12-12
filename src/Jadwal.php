@@ -70,7 +70,8 @@ final class Jadwal
              WHERE o.jadwal IS NOT NULL
                AND o.jadwal::timestamptz >= CAST(:awal AS timestamptz)
                AND o.jadwal::timestamptz < CAST(:akhir AS timestamptz)
-               AND COALESCE(l.kebutuhan_jadwal, TRUE)",
+                             AND COALESCE(l.kebutuhan_jadwal, TRUE)
+                         ORDER BY o.jadwal::timestamptz ASC, o.id ASC",
             [':awal' => $start->format('c'), ':akhir' => $end->format('c')]
         );
 
@@ -87,7 +88,6 @@ final class Jadwal
                 'status' => $o['status'], 'bayar' => $o['bayar'],
             ];
         }
-        usort($rows, fn($a, $b) => [$a['tgl'], $a['mulai']] <=> [$b['tgl'], $b['mulai']]);
         return $rows;
     }
 

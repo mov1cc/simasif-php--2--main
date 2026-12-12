@@ -60,7 +60,7 @@ final class ProfilApi
     private static function cekPassword(array $u, string $pw): void
     {
         $key = 'pw:' . hash('sha256', $u['id']);
-        $wait = Auth::locked(Db::read(['auth_limit']), $key);
+        $wait = Auth::lockedByKey($key);
         if ($wait > 0) out(429, ['error' => 'Terlalu banyak percobaan. Coba lagi dalam ' . (int) ceil($wait / 60) . ' menit.']);
         if (password_verify($pw, $u['password_hash'])) return;
 

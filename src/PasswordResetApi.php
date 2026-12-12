@@ -111,10 +111,12 @@ if ($kode === 429) {
 $emailTerkunci = (bool) $hasil['email_terkunci'];
 
 // Ambil snapshot terbaru untuk mencari pengguna.
-$db = Db::read(['users']);
-
-    $i = Auth::userIdx($db['users'], $email);
-    $u = $i === null ? null : $db['users'][$i];
+    $users = Db::fetchRows(
+        'SELECT id, email, nama, role, CASE WHEN aktif THEN 1 ELSE 0 END AS aktif
+         FROM users WHERE email = :email LIMIT 1',
+        [':email' => $email]
+    );
+    $u = $users[0] ?? null;
 
     $token = null;
     $userKirim = null;
@@ -231,9 +233,11 @@ $db = Db::read(['users']);
             $st->execute([':h' => $h]);
             $uid = $st->fetchColumn();
             if ($uid !== false) {
-                $db = Db::read(['users']);
-                $i = findIdx($db['users'], (string) $uid);
-                if ($i !== null && !empty($db['users'][$i]['aktif'])) out(200, ['ok' => true]);
+                $users = Db::fetchRows(
+                    'SELECT id FROM users WHERE id = :id AND aktif = TRUE LIMIT 1',
+                    [':id' => (string) $uid]
+                );
+                if ($users) out(200, ['ok' => true]);
             }
         }
         out(410, ['error' => 'Tautan tidak valid atau sudah kedaluwarsa.']);

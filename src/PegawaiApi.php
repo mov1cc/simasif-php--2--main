@@ -49,9 +49,10 @@ final class PegawaiApi
 
     private static function index(): never
     {
-        $db = Db::read(['users']);
-        $rows = array_values(array_filter($db['users'], fn($u) => $u['role'] === 'pegawai'));
-        usort($rows, fn($a, $b) => strcmp((string) $a['dibuat'], (string) $b['dibuat']));
+        $rows = Db::fetchRows(
+            "SELECT id, nama, email, nomor, CASE WHEN aktif THEN 1 ELSE 0 END AS aktif, terakhir_masuk, dibuat
+             FROM users WHERE role = 'pegawai' ORDER BY dibuat ASC, id ASC"
+        );
         out(200, ['data' => array_map([self::class, 'view'], $rows)]);
     }
 

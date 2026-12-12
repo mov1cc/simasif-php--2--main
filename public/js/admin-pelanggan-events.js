@@ -10,12 +10,12 @@ toggleSb()
     },
     "input": {
       "h3": function (event) {
-q=this.value; page=1; renderTable()
+    q=this.value; page=1; clearTimeout(window.customerSearchTimer); window.customerSearchTimer=setTimeout(loadCustomers, 250)
       }
     },
     "change": {
       "h4": function (event) {
-cat=this.value; page=1; renderTable()
+    cat=this.value; page=1; loadCustomers()
       }
     }
   };

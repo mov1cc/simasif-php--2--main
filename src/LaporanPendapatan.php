@@ -51,6 +51,20 @@ final class LaporanPendapatan
         $semua = ($status === '' || $status === 'semua');
 
         $rows = [];
+        $perMetode = ['Langsung' => 0, 'Transfer' => 0];
+        $namaLayanan = [];
+        $namaTerlihat = [];
+        $perLayanan = [];
+        foreach ($db['layanan'] as $l) {
+            $namaLayanan[] = $l['nama'];
+            $namaTerlihat[$l['nama']] = true;
+            $perLayanan[$l['nama']] ??= 0;
+        }
+        $hari = [];
+        $nLunas = 0;
+        $total = 0;
+        $terendah = null;
+        $tertinggi = 0;
         foreach ($db['pemesanan'] as $o) {
             if (!in_array($o['bayar'] ?? '', self::STATUS, true)) continue;
             $a = self::aksi($o);
@@ -58,53 +72,53 @@ final class LaporanPendapatan
             $t = $tgl($a[0]);
             if ($t < $dari || $t > $sampai) continue;
             if (!$semua && $o['bayar'] !== $status) continue;
-            $rows[] = [
+            $metode = TransaksiApi::metodeOf($o);
+            $row = [
                 'id' => $o['id'], 'diverifikasi' => $a[0], 'kode' => $o['kode'], 'pelanggan' => $o['nama'],
-                'layanan' => $o['layanan'], 'metode' => TransaksiApi::metodeOf($o),
+                'layanan' => $o['layanan'], 'metode' => $metode,
                 'verifikator' => $a[1], 'status' => $o['bayar'], 'jumlah' => (int) $o['total'],
             ];
-        }
-        usort($rows, fn($a, $b) => strtotime($a['diverifikasi']) <=> strtotime($b['diverifikasi']));
+            $rows[] = $row;
+            if ($row['status'] !== 'Lunas') continue;
 
-        $lunas = array_values(array_filter($rows, fn($r) => $r['status'] === 'Lunas'));
-        $jumlah = array_column($lunas, 'jumlah');
-        $total = array_sum($jumlah);
-        $n = count($lunas);
-
-        /* per metode (hanya Lunas) */
-        $perMetode = [];
-        foreach (['Langsung', 'Transfer'] as $m)
-            $perMetode[] = ['metode' => $m, 'jumlah' => count(array_filter($lunas, fn($r) => $r['metode'] === $m))];
-
-        /* per layanan (hanya Lunas): semua layanan + nama lama yang masih muncul */
-        $nama = array_map(fn($l) => $l['nama'], $db['layanan']);
-        foreach ($lunas as $r) if (!in_array($r['layanan'], $nama, true)) $nama[] = $r['layanan'];
-        $perLayanan = array_map(fn($nm) => [
-            'nama' => $nm, 'jumlah' => count(array_filter($lunas, fn($r) => $r['layanan'] === $nm)),
-        ], $nama);
-
-        /* per hari (hanya Lunas): total pendapatan */
-        $hari = [];
-        foreach ($lunas as $r) {
-            $k = $tgl($r['diverifikasi']);
-            $hari[$k] = ($hari[$k] ?? 0) + $r['jumlah'];
+            $nLunas++;
+            $total += $row['jumlah'];
+            $terendah = $terendah === null ? $row['jumlah'] : min($terendah, $row['jumlah']);
+            $tertinggi = max($tertinggi, $row['jumlah']);
+            $perMetode[$metode] = ($perMetode[$metode] ?? 0) + 1;
+            if (!isset($namaTerlihat[$row['layanan']])) {
+                $namaLayanan[] = $row['layanan'];
+                $namaTerlihat[$row['layanan']] = true;
+            }
+            $perLayanan[$row['layanan']] = ($perLayanan[$row['layanan']] ?? 0) + 1;
+            $k = $tgl($row['diverifikasi']);
+            $hari[$k] = ($hari[$k] ?? 0) + $row['jumlah'];
         }
         ksort($hari);
         $perHari = [];
         foreach ($hari as $k => $v) $perHari[] = ['tgl' => $k, 'total' => $v];
 
+        $perMetodeRows = [];
+        foreach ($perMetode as $m => $jumlah) $perMetodeRows[] = ['metode' => $m, 'jumlah' => $jumlah];
+        $perLayananRows = [];
+        foreach ($namaLayanan as $nm) $perLayananRows[] = ['nama' => $nm, 'jumlah' => $perLayanan[$nm] ?? 0];
+        if ($menunggu === null) {
+            $menunggu = 0;
+            foreach ($db['pemesanan'] as $o) if (($o['bayar'] ?? '') === 'Menunggu Verifikasi') $menunggu++;
+        }
+
         return [
             'periode' => ['dari' => $dari, 'sampai' => $sampai, 'status' => $semua ? 'semua' : $status],
             'stats' => [
-                'lunas' => $n,
-                'menunggu_verifikasi' => $menunggu ?? count(array_filter($db['pemesanan'], fn($o) => ($o['bayar'] ?? '') === 'Menunggu Verifikasi')),
+                'lunas' => $nLunas,
+                'menunggu_verifikasi' => $menunggu,
                 'total_pendapatan' => $total,
-                'rata_rata' => $n ? (int) round($total / $n) : 0,
-                'terendah' => $n ? min($jumlah) : 0,
-                'tertinggi' => $n ? max($jumlah) : 0,
+                'rata_rata' => $nLunas ? (int) round($total / $nLunas) : 0,
+                'terendah' => $terendah ?? 0,
+                'tertinggi' => $tertinggi,
             ],
-            'per_metode' => $perMetode,
-            'per_layanan' => $perLayanan,
+            'per_metode' => $perMetodeRows,
+            'per_layanan' => $perLayananRows,
             'per_hari' => $perHari,
             'data' => $rows,
         ];
@@ -129,11 +143,11 @@ final class LaporanPendapatan
         $records = Db::fetchRows(
             'SELECT id, bayar, bayar_waktu, bayar_pegawai, bukti_file, dibuat, kode, nama, layanan, metode, total,
                     CASE WHEN COALESCE(bayar_waktu, \'\') = \'\' AND bayar = \'Lunas\' THEN history ELSE \'[]\'::jsonb END AS history
-             FROM pemesanan WHERE ' . implode(' AND ', $where),
+             FROM pemesanan WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $waktu . ' ASC',
             $params
         );
         $menunggu = (int) (Db::fetchRows("SELECT COUNT(*) AS jumlah FROM pemesanan WHERE bayar = 'Menunggu Verifikasi'")[0]['jumlah'] ?? 0);
-        $db = ['pemesanan' => $records, 'layanan' => Db::read(['layanan'])['layanan']];
+        $db = ['pemesanan' => $records, 'layanan' => Db::fetchRows('SELECT nama FROM layanan ORDER BY dibuat ASC, id ASC')];
         return self::data($db, $dari, $sampai, $status, $menunggu);
     }
 }

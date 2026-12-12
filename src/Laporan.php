@@ -42,32 +42,48 @@ final class Laporan
                 'bayar' => $o['bayar'], 'total' => (int) $o['total'],
             ];
         }
-        usort($rows, fn($a, $b) => strtotime($a['jadwal']) <=> strtotime($b['jadwal']));
-
-        $n = fn(callable $f): int => count(array_filter($rows, $f));
-
-        /* per status (urutan alur) */
-        $perStatus = [];
-        foreach (ValidatePemesanan::FLOW as $s)
-            $perStatus[] = ['status' => $s, 'jumlah' => $n(fn($r) => $r['status'] === $s)];
-
         /* per layanan: semua layanan yang ada + nama lama yang masih muncul di pemesanan */
-        $nama = array_map(fn($l) => $l['nama'], $db['layanan']);
-        foreach ($rows as $r) if (!in_array($r['layanan'], $nama, true)) $nama[] = $r['layanan'];
-        $perLayanan = array_map(fn($nm) => ['nama' => $nm, 'jumlah' => $n(fn($r) => $r['layanan'] === $nm)], $nama);
+        $nama = [];
+        $namaTerlihat = [];
+        $perLayanan = [];
+        foreach ($db['layanan'] as $l) {
+            $nama[] = $l['nama'];
+            $namaTerlihat[$l['nama']] = true;
+            $perLayanan[$l['nama']] ??= 0;
+        }
+        $perStatus = array_fill_keys(ValidatePemesanan::FLOW, 0);
+        $stats = ['periode_ini' => 0, 'total_tagihan' => 0, 'lunas' => 0, 'selesai' => 0, 'terjadwal' => 0];
+        foreach ($rows as $r) {
+            $stats['periode_ini']++;
+            $stats['total_tagihan'] += $r['total'];
+            if ($r['bayar'] === 'Lunas') $stats['lunas']++;
+            if ($r['status'] === 'Selesai') $stats['selesai']++;
+            if ($r['status'] === 'Terjadwal') $stats['terjadwal']++;
+            if (isset($perStatus[$r['status']])) $perStatus[$r['status']]++;
+            if (!isset($namaTerlihat[$r['layanan']])) {
+                $nama[] = $r['layanan'];
+                $namaTerlihat[$r['layanan']] = true;
+            }
+            $perLayanan[$r['layanan']] = ($perLayanan[$r['layanan']] ?? 0) + 1;
+        }
+
+        $statusRows = [];
+        foreach (ValidatePemesanan::FLOW as $s) $statusRows[] = ['status' => $s, 'jumlah' => $perStatus[$s]];
+        $layananRows = [];
+        foreach ($nama as $nm) $layananRows[] = ['nama' => $nm, 'jumlah' => $perLayanan[$nm] ?? 0];
 
         return [
             'periode' => ['dari' => $dari, 'sampai' => $sampai, 'status' => $semuaStatus ? 'semua' : $status],
             'stats' => [
-                'periode_ini' => count($rows),
+                'periode_ini' => $stats['periode_ini'],
                 'total_semua' => $totalSemua ?? count($db['pemesanan']),
-                'total_tagihan' => array_sum(array_column($rows, 'total')),
-                'lunas' => $n(fn($r) => $r['bayar'] === 'Lunas'),
-                'selesai' => $n(fn($r) => $r['status'] === 'Selesai'),
-                'terjadwal' => $n(fn($r) => $r['status'] === 'Terjadwal'),
+                'total_tagihan' => $stats['total_tagihan'],
+                'lunas' => $stats['lunas'],
+                'selesai' => $stats['selesai'],
+                'terjadwal' => $stats['terjadwal'],
             ],
-            'per_status' => $perStatus,
-            'per_layanan' => $perLayanan,
+            'per_status' => $statusRows,
+            'per_layanan' => $layananRows,
             'data' => $rows,
         ];
     }
@@ -89,11 +105,11 @@ final class Laporan
         }
         $rows = Db::fetchRows(
             'SELECT id, dibuat, kode, nama, layanan, jadwal, status, bayar, total FROM pemesanan WHERE '
-                . implode(' AND ', $where),
+                . implode(' AND ', $where) . ' ORDER BY jadwal::timestamptz ASC, id ASC',
             $params
         );
         $total = (int) (Db::fetchRows('SELECT COUNT(*) AS jumlah FROM pemesanan')[0]['jumlah'] ?? 0);
-        $db = ['pemesanan' => $rows, 'layanan' => Db::read(['layanan'])['layanan']];
+        $db = ['pemesanan' => $rows, 'layanan' => Db::fetchRows('SELECT nama FROM layanan ORDER BY dibuat ASC, id ASC')];
         return self::pemesanan($db, $dari, $sampai, $status, $total);
     }
 }
