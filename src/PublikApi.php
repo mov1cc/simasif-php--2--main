@@ -59,7 +59,7 @@ final class PublikApi
             }
         }
         unset($row);
-        header('Cache-Control: public, max-age=30');
+        header('Cache-Control: public, max-age=300, stale-while-revalidate=600');
         out(200, ['data' => array_map(fn($l) => self::card([], $l), $rows)]);
     }
 
@@ -96,7 +96,7 @@ final class PublikApi
             [':id' => $id]
         );
 
-    header('Cache-Control: public, max-age=30');
+    header('Cache-Control: public, max-age=300, stale-while-revalidate=600');
         out(200, ['data' => self::card([], $l) + [
         'deskripsi' => $l['deskripsi'] ?? null,
         'kebutuhan_jadwal' => (bool) ($l['kebutuhan_jadwal'] ?? false),

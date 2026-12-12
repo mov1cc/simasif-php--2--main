@@ -161,6 +161,9 @@ CREATE INDEX IF NOT EXISTS idx_audit_user  ON audit_log (user_nama, waktu DESC);
 CREATE INDEX IF NOT EXISTS idx_pr_user ON password_reset (user_id);
 CREATE INDEX IF NOT EXISTS idx_pr_exp  ON password_reset (expires_at);
 
+CREATE INDEX IF NOT EXISTS idx_layanan_publik_order ON layanan (tampil_publik, aktif, dibuat, id);
+CREATE INDEX IF NOT EXISTS idx_gallery_cover_order ON gallery (layanan_id, cover, urutan, id);
+
 CREATE OR REPLACE FUNCTION fn_hitung_total(p_harga_layanan integer, p_addons jsonb)
 RETURNS integer
 LANGUAGE sql IMMUTABLE AS $$

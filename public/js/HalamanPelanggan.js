@@ -229,13 +229,59 @@
     daftar.innerHTML = '<li class="col-span-full text-center text-base text-[#555]">' + esc(teks) + '</li>';
   }
 
-  fetch('/api/publik/layanan', { headers: { 'Accept': 'application/json' } })
-    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-    .then(function (d) {
-      if (!d.data.length) return pesan('Belum ada layanan yang tersedia saat ini.');
-      daftar.innerHTML = d.data.map(kartu).join('');
+  var cacheKey = 'simasif:publik:layanan:v1';
+  var sedangMuat = false;
+  var sudahMuat = false;
+  var cacheDitampilkan = false;
+
+  function tampilkan(d) {
+    if (!d || !Array.isArray(d.data)) return;
+    if (!d.data.length) return pesan('Belum ada layanan yang tersedia saat ini.');
+    daftar.innerHTML = d.data.map(kartu).join('');
+  }
+
+  try {
+    var cache = JSON.parse(sessionStorage.getItem(cacheKey));
+    if (cache && Array.isArray(cache.data) && Date.now() - cache.waktu < 300000) {
+      tampilkan(cache);
+      cacheDitampilkan = true;
+    }
+  } catch (_) {}
+
+  function muatLayanan(paksaPembaruan) {
+    if (sedangMuat || (sudahMuat && !paksaPembaruan)) return;
+    sedangMuat = true;
+
+    fetch('/api/publik/layanan', {
+      headers: { 'Accept': 'application/json' },
+      cache: paksaPembaruan ? 'no-cache' : 'default'
     })
-    .catch(function () { pesan('Layanan tidak dapat dimuat. Coba muat ulang halaman.'); });
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (d) {
+        tampilkan(d);
+        sudahMuat = true;
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ data: d.data, waktu: Date.now() })); } catch (_) {}
+      })
+      .catch(function () {
+        if (!cacheDitampilkan) {
+          pesan('Layanan tidak dapat dimuat. Coba muat ulang halaman.');
+        }
+      })
+      .finally(function () { sedangMuat = false; });
+  }
+
+  var section = document.getElementById('layanan');
+  if ('IntersectionObserver' in window && section) {
+    var layananObserver = new IntersectionObserver(function (entries) {
+      if (entries.some(function (entry) { return entry.isIntersecting; })) {
+        muatLayanan(false);
+        layananObserver.disconnect();
+      }
+    }, { rootMargin: '600px 0px' });
+    layananObserver.observe(section);
+  } else {
+    muatLayanan(false);
+  }
 
   /* ---------- Modal detail ---------- */
   var modal = document.createElement('div');
