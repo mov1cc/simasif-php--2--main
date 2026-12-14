@@ -217,9 +217,8 @@
   var control = ('AbortController' in window) ? new AbortController() : null;
   var timeout = control ? setTimeout(function () { control.abort(); }, 15000) : null;
 
-  fetch('/api/publik/layanan/' + encodeURIComponent(id) + '?v=' + Date.now(), {
+  fetch('/api/publik/layanan/' + encodeURIComponent(id), {
     headers: { 'Accept': 'application/json' },
-    cache: 'no-store',
     signal: control ? control.signal : undefined
   })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
