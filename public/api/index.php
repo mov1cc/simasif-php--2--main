@@ -556,10 +556,14 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
         try { $buf = readBody(MAX_BYTES); } catch (RuntimeException $e) { out(413, ['error' => 'Ukuran melebihi 5 MB.']); }
         if (!imageOk($type, $buf)) out(415, ['error' => 'Isi file bukan gambar valid.']);
         [$c, $body] = Db::write(function (array &$db) use ($lid, $type, $buf) {
-            $n = count(gIdx($db, $lid));
+            $idx = gIdx($db, $lid);
+            $n = count($idx);
             if ($n >= MAX_GALLERY) return [422, ['error' => 'Maksimal ' . MAX_GALLERY . ' gambar.']];
-            $g = ['id' => newId('g'), 'layanan_id' => $lid, 'url' => saveImage($type, $buf), 'caption' => '', 'cover' => $n === 0, 'urutan' => $n];
+            $hasCover = false;
+            foreach ($idx as $i) if ($db['gallery'][$i]['cover']) { $hasCover = true; break; }
+            $g = ['id' => newId('g'), 'layanan_id' => $lid, 'url' => saveImage($type, $buf), 'caption' => '', 'cover' => !$hasCover, 'urutan' => $n];
             $db['gallery'][] = $g;
+            gNorm($db, $lid);
             return [201, ['ok' => true, 'data' => $g]];
         }, ['gallery']);
         AuditLog::ok($c, 'Layanan', 'Unggah gambar galeri', [

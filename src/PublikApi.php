@@ -47,8 +47,12 @@ final class PublikApi
         $rows = Db::fetchRows(
             'SELECT l.id, l.nama, l.jenis_harga, l.harga_tunggal, l.harga_pilihan,
                     l.keterangan_harga, l.durasi, l.estimasi_hasil, l.maks_orang, l.output,
-                    (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id
-                              AND g.cover = TRUE ORDER BY g.urutan ASC, g.id ASC LIMIT 1) AS cover
+                    COALESCE(
+                        (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id AND g.cover = TRUE
+                         ORDER BY g.urutan ASC, g.id ASC LIMIT 1),
+                        (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id
+                         ORDER BY g.urutan ASC, g.id ASC LIMIT 1)
+                    ) AS cover
              FROM layanan l
              WHERE l.tampil_publik = TRUE AND l.aktif = TRUE
              ORDER BY l.dibuat ASC, l.id ASC'
@@ -69,8 +73,12 @@ final class PublikApi
             'SELECT l.id, l.nama, l.jenis_harga, l.harga_tunggal, l.harga_pilihan,
                     l.keterangan_harga, l.durasi, l.estimasi_hasil, l.maks_orang, l.output,
                     l.deskripsi, CASE WHEN l.kebutuhan_jadwal THEN 1 ELSE 0 END AS kebutuhan_jadwal,
-                    (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id
-                              AND g.cover = TRUE ORDER BY g.urutan ASC, g.id ASC LIMIT 1) AS cover
+                    COALESCE(
+                        (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id AND g.cover = TRUE
+                         ORDER BY g.urutan ASC, g.id ASC LIMIT 1),
+                        (SELECT g.url FROM gallery g WHERE g.layanan_id = l.id
+                         ORDER BY g.urutan ASC, g.id ASC LIMIT 1)
+                    ) AS cover
              FROM layanan l
              WHERE l.id = :id AND l.tampil_publik = TRUE AND l.aktif = TRUE LIMIT 1',
             [':id' => $id]
