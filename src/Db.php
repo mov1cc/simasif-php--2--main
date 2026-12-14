@@ -244,7 +244,7 @@ public static function transaction(callable $fn): mixed
             ];
         }
 
-        if (in_array('gallery', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT * FROM gallery ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
+        if (in_array('gallery', $tables, true)) foreach (self::fetchAll($pdo, 'SELECT id, layanan_id, url, caption, cover, urutan FROM gallery ORDER BY layanan_id ASC, urutan ASC, id ASC') as $r) {
             $db['gallery'][] = [
                 'id' => $r['id'], 'layanan_id' => $r['layanan_id'], 'url' => $r['url'],
                 'caption' => $r['caption'], 'cover' => (bool) $r['cover'],
@@ -537,15 +537,24 @@ $stmt->execute($params);
     {
         if (!$rows) return;
         $stmt = $pdo->prepare(
-            'INSERT INTO gallery (id, layanan_id, url, caption, cover, urutan)
-             VALUES (:id, :lid, :url, :cap, :cover, :urutan)'
-             . self::upsert('gallery')
+            "INSERT INTO gallery (id, layanan_id, url, caption, cover, urutan, mime_type, image_data)
+             VALUES (:id, :lid, :url, :cap, :cover, :urutan, :mime, decode(:data, 'base64'))
+             ON CONFLICT (id) DO UPDATE SET
+                layanan_id = EXCLUDED.layanan_id,
+                url = EXCLUDED.url,
+                caption = EXCLUDED.caption,
+                cover = EXCLUDED.cover,
+                urutan = EXCLUDED.urutan,
+                mime_type = COALESCE(EXCLUDED.mime_type, gallery.mime_type),
+                image_data = COALESCE(EXCLUDED.image_data, gallery.image_data)"
         );
         foreach ($rows as $r) {
             $stmt->execute([
                 ':id' => $r['id'], ':lid' => $r['layanan_id'], ':url' => $r['url'],
                 ':cap' => $r['caption'] ?? '', ':cover' => self::b((bool) $r['cover']),
                 ':urutan' => (int) $r['urutan'],
+                ':mime' => $r['mime_type'] ?? null,
+                ':data' => isset($r['image_data']) ? base64_encode($r['image_data']) : null,
             ]);
         }
     }

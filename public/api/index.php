@@ -68,11 +68,9 @@ function imageOk(string $type, string $buf): bool
     $info = @getimagesizefromstring($buf);
     return $info !== false && ($info['mime'] ?? '') === $type;
 }
-function saveImage(string $type, string $buf): string
+function galleryImageUrl(string $id): string
 {
-    $file = newId('img_') . '.' . IMG[$type];
-    if (file_put_contents(UPLOADS . '/' . $file, $buf, LOCK_EX) === false) throw new RuntimeException('Gagal menyimpan file.', 500);
-    return '/uploads/' . $file;
+    return '/api/publik/media/' . rawurlencode($id);
 }
 
 /* galeri: indeks item per layanan, terurut */
@@ -347,6 +345,22 @@ $p = rtrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 $p = preg_replace('#^.*?/api(?=/)#', '/api', $p);   // toleran bila aplikasi ada di subfolder
 $r = [];
 
+if ($m === 'GET' && preg_match('#^/api/publik/media/([\w-]+)$#', $p, $media)) {
+    $rows = Db::fetchRows(
+        'SELECT mime_type, image_data FROM gallery WHERE id = :id AND image_data IS NOT NULL LIMIT 1',
+        [':id' => $media[1]]
+    );
+    if (!$rows) out(404, ['error' => 'Gambar tidak ditemukan.']);
+    $image = $rows[0]['image_data'];
+    if (is_resource($image)) $image = stream_get_contents($image);
+    header('Content-Type: ' . $rows[0]['mime_type']);
+    header('Content-Length: ' . strlen((string) $image));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: public, max-age=300');
+    echo $image;
+    exit;
+}
+
 $terbuka = ['/api/auth/login', '/api/auth/logout', '/api/auth/me',
             '/api/auth/lupa-password', '/api/auth/cek-token', '/api/auth/buat-password'];
 if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Auth::user() === null) {
@@ -561,9 +575,11 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
             if ($n >= MAX_GALLERY) return [422, ['error' => 'Maksimal ' . MAX_GALLERY . ' gambar.']];
             $hasCover = false;
             foreach ($idx as $i) if ($db['gallery'][$i]['cover']) { $hasCover = true; break; }
-            $g = ['id' => newId('g'), 'layanan_id' => $lid, 'url' => saveImage($type, $buf), 'caption' => '', 'cover' => !$hasCover, 'urutan' => $n];
+            $id = newId('g');
+            $g = ['id' => $id, 'layanan_id' => $lid, 'url' => galleryImageUrl($id), 'caption' => '', 'cover' => !$hasCover, 'urutan' => $n, 'mime_type' => $type, 'image_data' => $buf];
             $db['gallery'][] = $g;
             gNorm($db, $lid);
+            unset($g['mime_type'], $g['image_data']);
             return [201, ['ok' => true, 'data' => $g]];
         }, ['gallery']);
         AuditLog::ok($c, 'Layanan', 'Unggah gambar galeri', [
@@ -599,9 +615,13 @@ if (preg_match('#^/api/layanan/([\w-]+)/gallery(?:/([\w-]+))?(/image)?$#', $p, $
             [$c, $body] = Db::write(function (array &$db) use ($gid, $type, $buf) {
                 $i = findIdx($db['gallery'], $gid);
                 $old = $db['gallery'][$i]['url'];
-                $db['gallery'][$i]['url'] = saveImage($type, $buf);
+                $db['gallery'][$i]['url'] = galleryImageUrl($gid);
+                $db['gallery'][$i]['mime_type'] = $type;
+                $db['gallery'][$i]['image_data'] = $buf;
                 removeFile($old);
-                return [200, ['ok' => true, 'data' => $db['gallery'][$i]]];
+                $updated = $db['gallery'][$i];
+                unset($updated['mime_type'], $updated['image_data']);
+                return [200, ['ok' => true, 'data' => $updated]];
             }, ['gallery']);
             out($c, $body);
         }

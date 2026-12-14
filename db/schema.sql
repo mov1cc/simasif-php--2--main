@@ -37,8 +37,13 @@ CREATE TABLE IF NOT EXISTS gallery (
     url         TEXT NOT NULL,
     caption     TEXT NOT NULL DEFAULT '',
     cover       BOOLEAN NOT NULL DEFAULT FALSE,
-    urutan      INTEGER NOT NULL
+    urutan      INTEGER NOT NULL,
+    mime_type   TEXT CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    image_data  BYTEA
 );
+
+ALTER TABLE gallery ADD COLUMN IF NOT EXISTS mime_type TEXT CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp'));
+ALTER TABLE gallery ADD COLUMN IF NOT EXISTS image_data BYTEA;
 
 CREATE TABLE IF NOT EXISTS pelanggan (
     id          TEXT PRIMARY KEY,
