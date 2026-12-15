@@ -361,6 +361,42 @@ if ($m === 'GET' && preg_match('#^/api/publik/media/([\w-]+)$#', $p, $media)) {
     exit;
 }
 
+/* --- scheduler: hapus pemesanan kedaluwarsa --- */
+if ($p === '/api/cron/hapus-kedaluwarsa') {
+    if ($m !== 'POST') {
+        header('Allow: POST');
+        out(405, ['error' => 'Method tidak diizinkan.']);
+    }
+
+    $secret = getenv('SIMASIF_CRON_SECRET') ?: '';
+    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+    if (
+        $secret === '' ||
+        !hash_equals('Bearer ' . $secret, $authorization)
+    ) {
+        out(401, ['error' => 'Unauthorized.']);
+    }
+
+    try {
+        $jumlah = PemesananKedaluwarsa::hapus();
+
+        out(200, [
+            'ok' => true,
+            'message' => 'Pembersihan pemesanan selesai.',
+            'deleted' => $jumlah,
+            'executed_at' => date('c')
+        ]);
+    } catch (Throwable $e) {
+        error_log('[AUTO-DELETE] ' . $e->getMessage());
+
+        out(500, [
+            'ok' => false,
+            'error' => 'Gagal menjalankan auto-delete.'
+        ]);
+    }
+}
+
 $terbuka = ['/api/auth/login', '/api/auth/logout', '/api/auth/me',
             '/api/auth/lupa-password', '/api/auth/cek-token', '/api/auth/buat-password'];
 if (!str_starts_with($p, '/api/publik/') && !in_array($p, $terbuka, true) && Auth::user() === null) {
