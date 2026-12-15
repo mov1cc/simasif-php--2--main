@@ -371,6 +371,11 @@ if ($p === '/api/cron/hapus-kedaluwarsa') {
     $secret = getenv('SIMASIF_CRON_SECRET') ?: '';
     $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
 
+    error_log(
+    '[AUTO-DELETE AUTH] secret=' . ($secret !== '' ? 'TERISI' : 'KOSONG') .
+    '; authorization=' . ($authorization !== '' ? 'DITERIMA' : 'TIDAK DITERIMA')
+    );
+
     if (
         $secret === '' ||
         !hash_equals('Bearer ' . $secret, $authorization)
