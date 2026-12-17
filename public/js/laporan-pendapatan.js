@@ -89,10 +89,37 @@ function render() {
     + `<div class="avoid-break bg-black text-white rounded-lg px-6 py-2.5 flex items-center justify-between text-xs font-semibold"><span>Total Pendapatan</span><span>${rp(s.total_pendapatan)}</span></div>`;
 }
 
-function printReport() {
+function exportExcel(filename, title, period, status, headers, rows, totalLabel, totalValue) {
+  const cell = value => `<td style="mso-number-format:'\\@';">${esc(value ?? '')}</td>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"></head><body><table>
+    <tr><th colspan="${headers.length}">${esc(title)}</th></tr>
+    <tr><td>Periode</td><td colspan="${headers.length - 1}">${esc(period)}</td></tr>
+    <tr><td>Status</td><td colspan="${headers.length - 1}">${esc(status)}</td></tr>
+    <tr>${headers.map(header => `<th>${esc(header)}</th>`).join('')}</tr>
+    ${rows.map(row => `<tr>${row.map(cell).join('')}</tr>`).join('')}
+    <tr><td colspan="${headers.length - 1}">${esc(totalLabel)}</td>${cell(totalValue)}</tr>
+  </table></body></html>`;
+  const url = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportReport() {
   if (!R) return;
-  if (!R.data.length && !confirm('Tidak ada data pada periode ini. Tetap cetak?')) return;
-  window.print();
+  if (!R.data.length && !confirm('Tidak ada data pada periode ini. Tetap ekspor?')) return;
+  const status = filt.status === 'semua' ? 'Semua Status' : filt.status;
+  const rows = R.data.map(t => [fmtD(t.diverifikasi), t.kode, t.pelanggan, t.layanan, METODE_LABEL[t.metode] || t.metode, t.verifikator, t.status, rp(t.jumlah)]);
+  exportExcel(
+    `laporan-pendapatan_${ymd(filt.dari)}_${ymd(filt.sampai)}.xls`,
+    'Laporan Pendapatan', `${fmtLong(filt.dari)} - ${fmtLong(filt.sampai)} (tanggal verifikasi pembayaran)`, status,
+    ['Diverifikasi', 'Kode', 'Pelanggan', 'Layanan', 'Metode', 'Verifikator', 'Pembayaran', 'Jumlah'],
+    rows, 'Total Pendapatan', rp(R.stats.total_pendapatan)
+  );
 }
 
 /* ====== INIT ====== */
@@ -101,5 +128,5 @@ $('sampai').value = ymd(TODAY);
 filt = { dari: parse($('dari').value), sampai: parse($('sampai').value), status: 'semua' };
 
 document.querySelectorAll('#dari, #sampai, #statusF').forEach(i => i.addEventListener('change', applyFilter));
-document.querySelector('[data-print-report]').addEventListener('click', printReport);
+document.querySelector('[data-export-report]').addEventListener('click', exportReport);
 load();
